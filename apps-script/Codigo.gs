@@ -186,7 +186,7 @@ function montarLinha_(l) {
     if ((parc === '') !== (de === '')) throw new Error('Preencha Parcela e De juntos.');
     if (parc !== '' && (parc < 1 || de > 99 || parc > de)) throw new Error('Parcela fora do total.');
     return [nome, valor, data, l.forma, l.subcategoria, parc, de,
-            l.assinatura ? true : '', l.fixo ? true : '', l.superfluo ? true : ''];
+            !!l.assinatura, !!l.fixo, !!l.superfluo];
   }
   if (l.tipo === 'entrada') {
     if (!l.categoria) throw new Error('Falta a categoria.');
