@@ -42,7 +42,14 @@ function buscarListas() {
       montar(true); sinc('Listas atualizadas');
       enviarFila();
     })
-    .catch(function () { sinc('Sem conexão com a planilha'); });
+    .catch(function () {
+      sinc('Sem conexão com a planilha');
+      if (!C) {
+        $('carregando').innerHTML = 'Não consegui falar com a planilha.<br><br>' +
+          '<button class="btn" onclick="buscarListas()">Tentar de novo</button>' +
+          '<button class="btn claro" onclick="window.open(CONF.url + \'?chave=\' + encodeURIComponent(CONF.chave))">Abrir o script para ver o erro</button>';
+      }
+    });
 }
 
 function enviarFila() {
