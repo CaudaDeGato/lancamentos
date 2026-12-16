@@ -45,7 +45,12 @@ function buscarListas() {
     .catch(function () {
       sinc('Sem conexão com a planilha');
       if (!C) {
+        var dev = /\/dev(\?|$)/.test(CONF.url);
         $('carregando').innerHTML = 'Não consegui falar com a planilha.<br><br>' +
+          (dev ? '<b>O link configurado termina em /dev.</b> Ele só funciona dentro do editor.<br>' : '') +
+          'Cole aqui o "URL do app da Web" (termina em <b>/exec</b>), que aparece em Implantar › Gerenciar implantações:<br>' +
+          '<input id="novaUrl" type="url" style="background:#fff;border-radius:8px;padding:10px;margin:8px 0;font-size:14px" placeholder="https://script.google.com/macros/s/…/exec">' +
+          '<button class="btn" onclick="trocarUrl()">Usar este link</button><br>' +
           '<button class="btn" onclick="buscarListas()">Tentar de novo</button>' +
           '<button class="btn claro" onclick="window.open(CONF.url + \'?chave=\' + encodeURIComponent(CONF.chave))">Abrir o script para ver o erro</button>';
       }
@@ -85,6 +90,12 @@ function enviarFila() {
       sinc('Sem internet: ' + FILA.length + ' na fila, envio quando voltar');
       if (folhaAtual === item.id) $('statusEnvio').textContent = 'Guardado no celular. Envio quando a internet voltar.';
     });
+}
+
+function trocarUrl() {
+  var u = $('novaUrl').value.trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { alert('O link precisa começar com https://script.google.com e terminar em /exec'); return; }
+  CONF.url = u; gravar('conf', CONF); $('carregando').textContent = 'Tentando de novo…'; buscarListas();
 }
 
 function sinc(t) { $('sinc').textContent = t; }
