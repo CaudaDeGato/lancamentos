@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#156B54">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Lançamentos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root { --verde:#156B54; --escuro:#084228; --fundo:#EEF2EF; --linha:#DDE3DF; --texto:#1F2A25; --suave:#5C6B62;
+          --amarelo:#F5B400; --vermelho:#D93B30; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:var(--texto); background:var(--fundo); }
+  header { background:var(--verde); color:#fff; padding:16px 18px; font-family:Montserrat, sans-serif; font-weight:700; font-size:20px; position:sticky; top:0; z-index:2; }
+  main { padding:14px 16px 120px; max-width:520px; margin:0 auto; }
+  .seletor { display:flex; background:#E3E7E4; border-radius:12px; padding:4px; margin-bottom:14px; }
+  .seletor button { flex:1; border:0; background:none; padding:10px 0; border-radius:9px; font:500 15px Roboto; color:var(--suave); }
+  .seletor button.ativo { background:var(--verde); color:#fff; }
+  .cartao { background:#fff; border-radius:14px; padding:4px 16px 12px; }
+  .campo { border-bottom:1px solid var(--linha); padding:10px 0 8px; }
+  .campo:last-child { border-bottom:0; }
+  label.rot { display:block; font-size:12px; color:var(--suave); margin-bottom:4px; }
+  input[type=text], input[type=date], input[type=number], select, input[inputmode] {
+    width:100%; border:0; font:400 17px Roboto; color:var(--texto); background:none; padding:2px 0; outline:none; }
+  select { -webkit-appearance:none; appearance:none; }
+  .dupla { display:flex; gap:16px; } .dupla > div { flex:1; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; padding-top:2px; }
+  .chip { border:1.5px solid var(--linha); background:#fff; border-radius:16px; padding:6px 12px; font:500 14px Roboto; color:var(--suave); }
+  .chip.sel { color:#fff; border-color:transparent; font-weight:700; }
+  .subsel { display:inline-block; margin-top:6px; padding:3px 10px; border-radius:12px; font-weight:700; font-size:14px; }
+  .checks { display:flex; justify-content:space-between; padding:12px 0 4px; font-size:15px; }
+  .checks label { display:flex; align-items:center; gap:6px; }
+  .checks input { width:20px; height:20px; accent-color:var(--verde); }
+  .aviso { border-radius:10px; padding:10px 12px; font-size:14px; margin:0 0 12px; }
+  .aviso.amarelo { background:#FFF4CC; color:#6B4E00; }
+  .aviso.vermelho { background:#FDE3E1; color:#8A1F17; }
+  .salvar { position:fixed; left:0; right:0; bottom:0; padding:12px 16px 18px; background:linear-gradient(transparent, var(--fundo) 30%); }
+  .salvar button, .btn { width:100%; max-width:520px; display:block; margin:0 auto; border:0; border-radius:12px; background:var(--verde); color:#fff; font:600 17px Montserrat; padding:15px; }
+  .salvar button:disabled { opacity:.5; }
+  .btn.claro { background:#E3E7E4; color:var(--texto); margin-top:8px; }
+  .veu { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:flex-end; z-index:5; }
+  .veu.aberto { display:flex; }
+  .folha { background:#fff; width:100%; border-radius:20px 20px 0 0; padding:20px 18px 22px; max-width:520px; margin:0 auto; }
+  .folha h2 { font:700 20px Montserrat; color:var(--verde); margin:0 0 4px; }
+  .folha .sub { color:var(--suave); font-size:14px; margin-bottom:16px; }
+  .meta { margin-bottom:16px; }
+  .meta .tit { font:700 12px Montserrat; letter-spacing:.5px; color:var(--suave); margin-bottom:6px; text-transform:uppercase; }
+  .meta .lin { display:flex; justify-content:space-between; font-size:14px; margin-bottom:6px; }
+  .barra { height:10px; background:#EEF0EF; border-radius:5px; overflow:hidden; }
+  .barra > div { height:100%; border-radius:5px; }
+  .meta .nota { font-size:14px; margin-top:6px; }
+  .carregando { text-align:center; color:var(--suave); padding:40px 0; }
+  .oculto { display:none !important; }
+  .status { font-size:14px; color:var(--suave); margin:-6px 0 14px; }
+  .fila { background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:14px; }
+  .fila .acoes { display:flex; gap:8px; margin-top:8px; }
+  .fila .acoes button { flex:1; border:0; border-radius:8px; padding:8px; font:500 14px Roboto; background:#E3E7E4; }
+  header small { display:block; font:400 12px Roboto; opacity:.8; margin-top:2px; }
+</style>
+</head>
+<body>
+<header>Novo lançamento<small id="sinc">&nbsp;</small></header>
+<main>
+  <div id="carregando" class="carregando oculto"></div>
+  <div id="fila"></div>
+  <div id="app" class="oculto">
+    <div class="seletor" id="seletor">
+      <button data-t="despesa" class="ativo">Despesa</button>
+      <button data-t="entrada">Entrada</button>
+      <button data-t="investimento">Invest.</button>
+    </div>
+    <div id="aviso"></div>
+    <div class="cartao">
+      <div class="campo"><label class="rot" id="rotNome">Nome</label><input type="text" id="nome" autocomplete="off"></div>
+      <div class="campo"><label class="rot">Valor</label><input id="valor" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></div>
+      <div class="campo dupla">
+        <div><label class="rot">Data</label><input type="date" id="data"></div>
+        <div><label class="rot">Mês</label><select id="mes"></select></div>
+      </div>
+      <div class="campo so-despesa"><label class="rot">Tipo</label><div class="chips" id="formas"></div></div>
+      <div class="campo so-despesa"><label class="rot">Subcategoria</label>
+        <select id="subcategoria"></select><span id="subChip" class="subsel oculto"></span></div>
+      <div class="campo so-despesa dupla">
+        <div><label class="rot">Parcela</label><input type="number" id="parcela" min="1" max="99" placeholder="—"></div>
+        <div><label class="rot">De</label><input type="number" id="de" min="1" max="99" placeholder="—"></div>
+      </div>
+      <div class="checks so-despesa">
+        <label><input type="checkbox" id="assinatura"> Assinatura</label>
+        <label><input type="checkbox" id="fixo"> Fixo</label>
+        <label><input type="checkbox" id="superfluo"> Supérfluo</label>
+      </div>
+      <div class="campo so-entrada"><label class="rot">Categoria</label><div class="chips" id="catEntrada"></div></div>
+      <div class="campo so-investimento"><label class="rot">Movimento</label><div class="chips" id="movimentos"></div></div>
+      <div class="campo so-investimento"><label class="rot">Caixinha</label><div class="chips" id="caixinhas"></div></div>
+      <div class="campo so-entrada so-investimento"><label class="rot">Observação</label><input type="text" id="obs" autocomplete="off"></div>
+    </div>
+  </div>
+</main>
+<div class="salvar"><button id="btnSalvar" disabled>Salvar despesa</button></div>
+
+<div class="veu" id="veu"><div class="folha" id="folha"></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>
