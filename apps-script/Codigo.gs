@@ -10,9 +10,9 @@ var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho'
 
 // Cada bloco: título na coluna D, cabeçalho 3 linhas abaixo, depois as linhas de dados.
 var BLOCOS = {
-  despesa:      { titulo: 'Lançamento de Despesas',      cabecalho: 'Nome da despesa', vagas: 100 },
-  entrada:      { titulo: 'Lançamento de Entradas',      cabecalho: 'Nome da entrada', vagas: 30 },
-  investimento: { titulo: 'Lançamento de Investimentos', cabecalho: 'Descrição',       vagas: 30 }
+  despesa:      { titulo: 'Lançamento de Despesas',      cabecalho: 'Nome da despesa', vagas: 30 },
+  entrada:      { titulo: 'Lançamento de Entradas',      cabecalho: 'Nome da entrada', vagas: 15 },
+  investimento: { titulo: 'Lançamento de Investimentos', cabecalho: 'Descrição',       vagas: 15 }
 };
 var ALERTA = 0.9; // alerta amarelo a partir de 90% do bloco usado
 
