@@ -923,7 +923,12 @@ function botaoOpcao(o, itens) {
   return '<button class="' + (o.selected && o.value !== '' ? 'sel' : '') + '">' + esc(o.textContent) + '</button>';
 }
 $('veuSel').onclick = function (e) { if (e.target === $('veuSel')) $('veuSel').classList.remove('aberto'); };
-$('veu').onclick = function (e) { if (e.target === $('veu') && !folhaAtual) fechar(); };
+// Tocar na área escura fora da folha fecha (depois de salvar, também limpa o formulário).
+$('veu').onclick = function (e) {
+  if (e.target !== $('veu')) return;
+  var depoisDeSalvar = !!folhaAtual;
+  fechar(); if (depoisDeSalvar) limpar();
+};
 
 new MutationObserver(function () { enfeitarSelects(); }).observe(document.body, { childList: true, subtree: true });
 enfeitarSelects();
