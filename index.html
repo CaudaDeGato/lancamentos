@@ -56,6 +56,11 @@
   .chipcx { display:inline-block; padding:3px 10px; border-radius:12px; background:#F2E8EE; color:#7B1E57; font-weight:700; font-size:14px; }
   .encerrada { opacity:.55; }
   .folha .campo input { width:100%; border:0; border-bottom:1px solid var(--linha); font:400 17px Roboto; color:var(--texto); background:none; padding:2px 0; outline:none; }
+  details.grupo { margin-bottom:10px; }
+  details.grupo summary { font:700 15px Montserrat; color:var(--verde); padding:12px 2px; cursor:pointer; }
+  .cfg .nm select { flex:1; min-width:0; font:500 16px Roboto; border:0; border-bottom:1px solid var(--linha); background:none; padding:2px 0; }
+  .cfg .dupla select { width:100%; font:400 16px Roboto; border:0; border-bottom:1px solid var(--linha); background:none; padding:2px 0; }
+  .cfg .dupla .chip { margin-bottom:2px; }
   .modelos .lin { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--linha); font-size:15px; }
   .modelos .lin button { border:0; background:#FDE3E1; color:#8A1F17; border-radius:8px; padding:6px 10px; font:500 13px Roboto; }
   main { padding:14px 16px 120px; max-width:520px; margin:0 auto; }
@@ -159,10 +164,9 @@
   </div>
   <div id="tetos" class="oculto">
     <div class="linhaFiltro"><select id="mesTetos"></select></div>
-    <div class="resumo">Padrão vale para todos os meses. Preencha o mês só para mudar aquele mês; vazio usa o padrão.</div>
+    <div class="resumo">Padrão vale para todos os meses. Preencha o mês só para mudar aquele mês; vazio usa o padrão. Um botão salva tudo.</div>
     <div id="listaTetos"></div>
-    <div class="rodape"><span>Teto do mês</span><span id="somaTetos">—</span></div>
-    <button class="btn" id="btnSalvarTetos">Salvar tetos</button>
+    <button class="btn" id="btnSalvarTetos" style="position:sticky;bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.18)">Salvar metas</button>
   </div>
   <div id="telaCaixinhas" class="oculto">
     <div class="resumo">Para trocar de caixinha, não renomeie: encerre e cadastre outra. A Reserva de emergência fica sempre na vaga 1.</div>

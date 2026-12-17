@@ -27,7 +27,7 @@ var MODELOS = ler('modelos', []);       // modelos salvos (preenchem tudo menos 
 var CACHE_LISTA = ler('listaMes', {});  // última cópia de cada lista do mês, para abrir na hora
 var vista = 'form', editando = null, ultimo = null;
 var tipoLista = 'despesa', mesLista = new Date().getMonth(), mesTetos = new Date().getMonth();
-var TETOS = ler('cfgTetos', null), CX = ler('cfgCx', null);
+var CX = ler('cfgCx', null);
 // Onde ficam as configurações na aba Metas do Ano (ver manual). Mudou a planilha? Ajuste só aqui.
 var CFG = { aba: "'Metas do Ano'", tetoIni: 147, tetoFim: 156, cxIni: 208, cxFim: 227 };
 
@@ -303,7 +303,7 @@ $('subcategoria').onchange = function () { subChip(); validar(); };
 ['nome', 'valor', 'parcela', 'de'].forEach(function (id) { $(id).oninput = validar; });
 $('btnSalvar').onclick = function () { salvar(false); };
 $('btnTopo').onclick = abrirMenu;
-$('mesTetos').onchange = function () { guardarRascunhoTetos(); mesTetos = Number($('mesTetos').value); pintarTetos(); };
+$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); pintarTetos(); };
 $('btnSalvarTetos').onclick = salvarTetos;
 $('btnNovaCaixinha').onclick = function () { var i = vagaLivre(); if (i >= 0) editarCaixinha(i); };
 $('btnApagar').onclick = pedirApagar;
@@ -403,7 +403,7 @@ function gerenciarModelos() {
 function apagarModelo(i) { MODELOS.splice(i, 1); gravar('modelos', MODELOS); pintarAtalhos(); gerenciarModelos(); }
 
 // ---------- lista do mês, editar e apagar ----------
-var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Tetos do mês', caixinhas:'Caixinhas' };
+var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Metas e tetos', caixinhas:'Caixinhas' };
 function mostrarVista(v) {
   vista = v;
   var noForm = v === 'form' || v === 'editar';
@@ -428,7 +428,7 @@ function voltar() {
 function abrirMenu() {
   abrir('<h2>Menu</h2><div class="menu" style="margin-top:12px">' +
     '<button class="btn claro" onclick="irPara(\'lista\')">📋 Lançamentos do mês</button>' +
-    '<button class="btn claro" onclick="irPara(\'tetos\')">🎯 Tetos do mês</button>' +
+    '<button class="btn claro" onclick="irPara(\'tetos\')">🎯 Metas e tetos</button>' +
     '<button class="btn claro" onclick="irPara(\'caixinhas\')">🐷 Caixinhas</button></div>' +
     '<button class="btn" onclick="fechar()">Fechar</button>');
 }
@@ -579,62 +579,170 @@ function mostraNum(n) {
 }
 function letra(c) { var s = ''; while (c > 0) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = (c - m - 1) / 26; } return s; }
 
-// ---------- tetos do mês (Metas do Ano, linhas 147–156: D categoria, E tipo, F padrão, G:R jan..dez) ----------
-function faixaTetos() { return CFG.aba + '!D' + CFG.tetoIni + ':R' + (CFG.tetoFim + 1); }
-var rascunhoTipos = null;
+// ---------- metas e tetos (configuração da Metas do Ano) ----------
+// Linhas da planilha: mudou a configuração? Ajuste só aqui.
+var GRUPOS = [
+  { id:'cat', titulo:'Tetos por categoria', ini:147, fim:156, modo:'fixo', aberto:true,
+    nota:'O teto do mês é a soma destes 10. Gastos com Tipo Caixinha não contam.' },
+  { id:'aparte', titulo:'Tetos à parte', ini:174, fim:179, modo:'fixo',
+    nota:'Não entram na soma do teto do mês. Um mesmo gasto pode contar em mais de um.' },
+  { id:'min', titulo:'Metas mínimas', ini:184, fim:185, modo:'fixo',
+    nota:'Aqui o objetivo é chegar ao valor. Guardado = sobra do mês + depósitos nas caixinhas.' },
+  { id:'sub', titulo:'Tetos por subcategoria', ini:190, fim:195, modo:'sub', nota:'Até 6. Linha sem subcategoria = sem teto.' },
+  { id:'vez', titulo:'Limite de vezes no mês', ini:200, fim:203, modo:'vezes',
+    nota:'Conta quantos lançamentos houve. Com duas subcategorias, as vezes das duas somam juntas. Até 4.' }
+];
+var REM = { ini:162, fim:169 };
+var MES_CAP = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+var METAS = ler('cfgMetas', null), RASC = null, abertos = { cat: true };
+
+function faixasMetas() {
+  var f = [CFG.aba + '!D147:R157', CFG.aba + '!D' + REM.ini + ':R' + REM.fim];
+  GRUPOS.slice(1).forEach(function (g) { f.push(CFG.aba + '!D' + g.ini + ':R' + g.fim); });
+  return f;
+}
 
 function lerTetos() {
   if (!CONF || !navigator.onLine) return;
-  sinc('Lendo os tetos…');
-  lerFaixas([faixaTetos()]).then(function (f) {
-    TETOS = { valores: f[0].valores, textos: f[0].textos }; gravar('cfgTetos', TETOS);
-    rascunhoTipos = null;
+  sinc('Lendo as metas…');
+  lerFaixas(faixasMetas()).then(function (f) {
+    METAS = { g: { cat: f[0].valores.slice(0, 10) }, soma: f[0].textos[10], rem: f[1].valores, remTxt: f[1].textos };
+    GRUPOS.slice(1).forEach(function (g, i) { METAS.g[g.id] = f[2 + i].valores; });
+    gravar('cfgMetas', METAS);
+    RASC = null;
     if (vista === 'tetos') pintarTetos();
-    sinc('Tetos atualizados');
-  }).catch(function (e) { sinc('Tetos: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message)); });
+    sinc('Metas atualizadas');
+  }).catch(function (e) { sinc('Metas: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message)); });
 }
 
 function ehPct(tipo) { return String(tipo).indexOf('%') >= 0; }
 
+// Rascunho: o que está na tela, em texto, para não perder ao trocar de mês ou de tipo.
+function montarRascunho() {
+  RASC = {};
+  GRUPOS.forEach(function (g) {
+    RASC[g.id] = METAS.g[g.id].map(function (r) {
+      var pct = g.modo !== 'vezes' && ehPct(r[1]);
+      var d = function (v) { return v === '' ? '' : pct ? mostraNum(v * 100) : mostraNum(v); };
+      return { a: String(r[0]), b: g.modo === 'vezes' ? String(r[1]) : (r[1] || 'R$'), padrao: d(r[2]), meses: r.slice(3, 15).map(d) };
+    });
+  });
+  RASC.rem = METAS.rem.map(function (r, i) {
+    return { mes: String(r[0]), de: String(r[1]), para: String(r[4]), valor: mostraNum(r[7]), conf: METAS.remTxt[i][9] };
+  });
+}
+
+function md(g, i, k, v) { var r = RASC[g][i]; if (k === 'mes') r.meses[mesTetos] = v; else r[k] = v; }
+function tp(g, i, t) { RASC[g][i].b = t; pintarTetos(); }
+function mr(i, k, v) { RASC.rem[i][k] = v; }
+
+function opcoesSub(sel) {
+  var h = '<option value="">— nenhuma —</option>', atual = '';
+  (C ? C.subcategorias : []).forEach(function (s) {
+    if (s.cat !== atual) { h += (atual ? '</optgroup>' : '') + '<optgroup label="' + esc(s.cat) + '">'; atual = s.cat; }
+    h += '<option' + (s.sub === sel ? ' selected' : '') + '>' + esc(s.sub) + '</option>';
+  });
+  return h + (atual ? '</optgroup>' : '');
+}
+function opcoesCat(sel) {
+  return '<option value="">Escolha…</option>' + METAS.g.cat.map(function (r) {
+    return '<option' + (r[0] === sel ? ' selected' : '') + '>' + esc(r[0]) + '</option>';
+  }).join('');
+}
+
+function cartaoMeta(g, r, i, mesNome) {
+  var gid = '\'' + g.id + '\'', pct = g.modo !== 'vezes' && ehPct(r.b), h = '<div class="cfg">';
+  var tipo = g.modo === 'vezes' ? '' : '<span class="tipo"><button class="' + (!pct ? 'sel' : '') + '" onclick="tp(' + gid + ',' + i + ',\'R$\')">R$</button>' +
+    '<button class="' + (pct ? 'sel' : '') + '" onclick="tp(' + gid + ',' + i + ',\'% da renda\')">% renda</button></span>';
+  if (g.modo === 'fixo') {
+    var cor = CORES_CAT[r.a];
+    h += '<div class="nm">' + (cor ? '<span class="ponto" style="background:' + cor + '"></span>' : '') + esc(r.a) + tipo + '</div>';
+  } else if (g.modo === 'sub') {
+    h += '<div class="nm"><select onchange="md(' + gid + ',' + i + ',\'a\',this.value)">' + opcoesSub(r.a) + '</select>' + tipo + '</div>';
+  } else {
+    h += '<div class="nm"><select onchange="md(' + gid + ',' + i + ',\'a\',this.value)">' + opcoesSub(r.a) + '</select></div>' +
+      '<div class="nm"><span style="color:#5C6B62;font-size:14px">+</span><select onchange="md(' + gid + ',' + i + ',\'b\',this.value)">' + opcoesSub(r.b) + '</select></div>';
+  }
+  var un = g.modo === 'vezes' ? ' (vezes)' : pct ? ' (%)' : ' (R$)', modoNum = g.modo === 'vezes' ? 'numeric' : 'decimal';
+  h += '<div class="dupla"><div><label class="rot">Padrão' + un + '</label><input inputmode="' + modoNum + '" value="' + esc(r.padrao) + '" placeholder="sem meta" oninput="md(' + gid + ',' + i + ',\'padrao\',this.value)"></div>' +
+    '<div><label class="rot">Só em ' + esc(mesNome) + '</label><input inputmode="' + modoNum + '" value="' + esc(r.meses[mesTetos]) + '" placeholder="usa o padrão" oninput="md(' + gid + ',' + i + ',\'mes\',this.value)"></div></div></div>';
+  return h;
+}
+
 function pintarTetos() {
   var el = $('listaTetos');
-  if (!TETOS) { el.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
-  if (!rascunhoTipos) rascunhoTipos = TETOS.valores.slice(0, 10).map(function (l) { return l[1] || 'R$'; });
-  var mesNome = C ? C.meses[mesTetos] : '';
-  var h = '';
-  for (var i = 0; i < 10; i++) {
-    var l = TETOS.valores[i], pct = ehPct(rascunhoTipos[i]), cor = CORES_CAT[l[0]] || '#78909C';
-    var fator = function (v) { return v === '' ? '' : pct ? mostraNum(v * 100) : mostraNum(v); };
-    h += '<div class="cfg"><div class="nm"><span class="ponto" style="background:' + cor + '"></span>' + esc(l[0]) +
-      '<span class="tipo"><button class="' + (!pct ? 'sel' : '') + '" onclick="tipoTeto(' + i + ',\'R$\')">R$</button>' +
-      '<button class="' + (pct ? 'sel' : '') + '" onclick="tipoTeto(' + i + ',\'% da renda\')">% renda</button></span></div>' +
-      '<div class="dupla"><div><label class="rot">Padrão' + (pct ? ' (%)' : ' (R$)') + '</label><input id="pd' + i + '" inputmode="decimal" value="' + fator(l[2]) + '" placeholder="sem teto"></div>' +
-      '<div><label class="rot">Só em ' + esc(mesNome) + '</label><input id="ms' + i + '" inputmode="decimal" value="' + fator(l[3 + mesTetos]) + '" placeholder="usa o padrão"></div></div></div>';
-  }
+  if (!METAS || !METAS.g) { el.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
+  if (!RASC) montarRascunho();
+  var mesNome = C ? C.meses[mesTetos] : MES_CAP[mesTetos], h = '';
+  GRUPOS.forEach(function (g) {
+    h += '<details class="grupo" data-g="' + g.id + '"' + (abertos[g.id] ? ' open' : '') + '><summary>' + g.titulo + '</summary><div class="resumo">' + g.nota + '</div>';
+    RASC[g.id].forEach(function (r, i) { h += cartaoMeta(g, r, i, mesNome); });
+    if (g.id === 'cat') h += '<div class="rodape"><span>Teto do mês</span><span>' + esc((METAS.soma || [])[3 + mesTetos] || '—') + '</span></div>';
+    h += '</details>';
+    if (g.id === 'cat') h += pintarRemanejamentos(mesNome);
+  });
   el.innerHTML = h;
-  $('somaTetos').textContent = TETOS.textos[10] ? TETOS.textos[10][3 + mesTetos] || '—' : '—';
+  Array.prototype.forEach.call(el.querySelectorAll('details'), function (d) {
+    d.ontoggle = function () { abertos[d.dataset.g] = d.open; };
+  });
 }
 
-function tipoTeto(i, t) { guardarRascunhoTetos(); rascunhoTipos[i] = t; pintarTetos(); }
-
-// Passa o que está digitado para a cópia local (para não perder ao trocar de mês ou de tipo).
-function guardarRascunhoTetos() {
-  if (!TETOS || !$('pd0')) return;
-  for (var i = 0; i < 10; i++) {
-    var pct = ehPct(rascunhoTipos[i]); // a tela foi desenhada com o tipo do rascunho
-    var conv = function (t) { var n = numero(t); return n === '' ? '' : pct ? Math.round(n * 100) / 10000 : n; };
-    TETOS.valores[i][2] = conv($('pd' + i).value);
-    TETOS.valores[i][3 + mesTetos] = conv($('ms' + i).value);
-  }
+function pintarRemanejamentos(mesNome) {
+  var m = MES_CAP[mesTetos], h = '<details class="grupo" data-g="rem"' + (abertos.rem ? ' open' : '') + '><summary>Emprestar teto (remanejamentos)</summary>' +
+    '<div class="resumo">O valor sai do teto de uma categoria e entra no de outra só em ' + esc(mesNome) + '. O teto do mês não muda. Se passar do que sobra na origem, vale só a parte que cabe.</div>';
+  var n = 0;
+  RASC.rem.forEach(function (r, i) {
+    if (r.mes !== m) return;
+    n++;
+    h += '<div class="cfg"><div class="dupla"><div><label class="rot">De</label><select onchange="mr(' + i + ',\'de\',this.value)">' + opcoesCat(r.de) + '</select></div>' +
+      '<div><label class="rot">Para</label><select onchange="mr(' + i + ',\'para\',this.value)">' + opcoesCat(r.para) + '</select></div></div>' +
+      '<div class="dupla" style="margin-top:8px;align-items:flex-end"><div><label class="rot">Valor (R$)</label><input inputmode="decimal" value="' + esc(r.valor) + '" oninput="mr(' + i + ',\'valor\',this.value)"></div>' +
+      '<div style="flex:none"><button class="chip" onclick="tirarRem(' + i + ')">Remover</button></div></div>' +
+      (r.conf ? '<div class="det" style="margin-top:6px;font-size:13px;color:#5C6B62">' + esc(r.conf) + '</div>' : '') + '</div>';
+  });
+  if (!n) h += '<div class="resumo">Nenhum empréstimo em ' + esc(mesNome) + '.</div>';
+  return h + '<button class="btn claro" onclick="novoRem()" style="margin-bottom:10px">+ Emprestar teto</button></details>';
 }
+function novoRem() {
+  var i = -1;
+  RASC.rem.forEach(function (r, j) { if (i < 0 && !r.mes && !r.de && !r.para && !r.valor) i = j; });
+  if (i < 0) return alert('As 8 linhas de remanejamento do ano estão usadas. Remova alguma.');
+  RASC.rem[i] = { mes: MES_CAP[mesTetos], de: '', para: '', valor: '', conf: '' };
+  abertos.rem = true; pintarTetos();
+}
+function tirarRem(i) { RASC.rem[i] = { mes: '', de: '', para: '', valor: '', conf: '' }; pintarTetos(); }
+
+function guardarRascunhoTetos() {} // o rascunho já é atualizado a cada tecla
 
 function salvarTetos() {
+  if (!RASC) return;
+  var erro = '';
+  RASC.rem.forEach(function (r) {
+    if (!r.mes) return;
+    if (!r.de || !r.para || numero(r.valor) === '') erro = 'Complete De, Para e Valor em todo empréstimo (ou remova).';
+    else if (r.de === r.para) erro = 'Num empréstimo, De e Para precisam ser categorias diferentes.';
+  });
+  if (erro) return alert(erro);
   if (!online()) return;
-  guardarRascunhoTetos();
-  var valores = TETOS.valores.slice(0, 10).map(function (l, i) { return [rascunhoTipos[i]].concat(l.slice(2, 15)); });
-  abrir('<h2>Salvando tetos…</h2>');
-  gravarFaixas([{ faixa: CFG.aba + '!E' + CFG.tetoIni + ':R' + CFG.tetoFim, valores: valores }]).then(function () {
-    abrir('<h2>✓ Tetos salvos</h2><div class="sub">A planilha já está atualizada.</div><button class="btn" onclick="fechar()">Ok</button>');
+  var conv = function (t, pct) { var n = numero(t); return n === '' ? '' : pct ? Math.round(n * 100) / 10000 : n; };
+  var grav = GRUPOS.map(function (g) {
+    var valores = RASC[g.id].map(function (r) {
+      var pct = g.modo !== 'vezes' && ehPct(r.b);
+      var nums = [conv(r.padrao, pct)].concat(r.meses.map(function (x) { return conv(x, pct); }));
+      if (g.modo === 'vezes') nums = nums.map(function (x) { return x === '' ? '' : Math.round(x); });
+      if (g.modo === 'fixo') return [r.b].concat(nums);
+      var vazia = !r.a && !(g.modo === 'vezes' && r.b) && nums.every(function (x) { return x === ''; });
+      if (vazia) return nums.map(function () { return ''; }).concat(['', '']);
+      return [r.a, r.b].concat(nums);
+    });
+    return { faixa: CFG.aba + '!' + (g.modo === 'fixo' ? 'E' : 'D') + g.ini + ':R' + g.fim, valores: valores };
+  });
+  grav.push({ faixa: CFG.aba + '!D' + REM.ini + ':L' + REM.fim, valores: RASC.rem.map(function (r) {
+    return r.mes ? [r.mes, r.de, '', '', r.para, '', '', numero(r.valor), ''] : ['', '', '', '', '', '', '', '', ''];
+  }) });
+  abrir('<h2>Salvando metas…</h2>');
+  gravarFaixas(grav).then(function () {
+    abrir('<h2>✓ Metas salvas</h2><div class="sub">A planilha já está atualizada.</div><button class="btn" onclick="fechar()">Ok</button>');
     lerTetos();
   }).catch(falhou);
 }
