@@ -21,7 +21,7 @@ var CONF = ler('conf', null);           // { url, chave }
 var C = ler('listas', null);            // última cópia das listas da planilha
 var FILA = ler('fila', []);             // lançamentos ainda não confirmados pela planilha
 var tipo = 'despesa', escolha = { forma:'', categoria:'', movimento:'', caixinha:'' }, mesTocado = false;
-var folhaAtual = null, enviando = false;
+var folhaAtual = null, enviando = false, enviandoId = null;
 var HIST = ler('historico', []);        // últimos lançamentos feitos neste celular (atalhos)
 var MODELOS = ler('modelos', []);       // modelos salvos (preenchem tudo menos a data)
 var CACHE_LISTA = ler('listaMes', {});  // última cópia de cada lista do mês, para abrir na hora
@@ -77,12 +77,12 @@ function enviarFila() {
   }
   var item = FILA.filter(function (f) { return !f.erro; })[0];
   if (!item) { pintarFila(); return; }
-  enviando = true; sinc('Enviando para a planilha…');
+  enviando = true; enviandoId = item.id; sinc('Enviando para a planilha…');
   var corpo = Object.assign({}, item, { chave: CONF.chave, confirmar: true });
   fetch(CONF.url, { method:'POST', body: JSON.stringify(corpo) })
     .then(function (r) { return r.json(); })
     .then(function (r) {
-      enviando = false;
+      enviando = false; enviandoId = null;
       if (r.ok) {
         FILA = FILA.filter(function (f) { return f.id !== item.id; });
         if (C) { C.uso[r.tipo][r.mes] = r.usadas; C.recentes[r.tipo][r.mes].push([item.valor, item.data]); gravar('listas', C); }
@@ -97,7 +97,7 @@ function enviarFila() {
       enviarFila();
     })
     .catch(function () {
-      enviando = false; pintarFila();
+      enviando = false; enviandoId = null; pintarFila();
       sinc('Sem internet: ' + FILA.length + ' na fila, envio quando voltar');
       if (folhaAtual === item.id) $('statusEnvio').textContent = 'Guardado no celular. Envio quando a internet voltar.';
     });
@@ -114,7 +114,7 @@ function sinc(t) { $('sinc').textContent = t; }
 function pintarFila() {
   var el = $('fila'), erros = FILA.filter(function (f) { return f.erro; }), pend = FILA.length - erros.length;
   var h = '';
-  if (pend) h += '<div class="fila">⏳ ' + pend + ' lançamento' + (pend > 1 ? 's' : '') + ' esperando para ir à planilha.</div>';
+  if (pend) h += '<button class="fila filaBtn" onclick="verFila()">⏳ ' + pend + ' lançamento' + (pend > 1 ? 's' : '') + ' esperando para ir à planilha <b>Ver fila ›</b></button>';
   erros.forEach(function (f) {
     h += '<div class="fila"><b>Não gravou:</b> ' + esc(f.nome) + ' · ' + brl(f.valor) + '<br>' + esc(f.erro) +
       '<div class="acoes"><button onclick="tentarDeNovo(\'' + f.id + '\')">Tentar de novo</button>' +
@@ -122,6 +122,34 @@ function pintarFila() {
   });
   el.innerHTML = h;
 }
+// ---------- fila de envio: ver e cancelar ----------
+var cancelarArmado = null;
+function verFila() {
+  if (!FILA.length) { fechar(); return; }
+  var h = '<h2>Fila de envio</h2><div class="sub">' + (navigator.onLine ? 'Enviando um por vez para a planilha.' : 'Sem internet: vão para a planilha quando ela voltar.') +
+    ' Cancelar tira o lançamento da fila; ele não vai para a planilha.</div><div class="itens" style="margin:0 0 12px;border:1px solid #DDE3DF">';
+  FILA.forEach(function (f) {
+    var agora = f.id === enviandoId, armado = cancelarArmado === f.id;
+    h += '<div class="item"><div class="esq"><div class="nm">' + esc(f.nome) + '</div><div class="det">' +
+      esc([f.tipo.charAt(0).toUpperCase() + f.tipo.slice(1), ddmm(f.data), C ? C.meses[f.mes] : ''].join(' · ')) +
+      (f.erro ? ' · <span style="color:#D93B30">não gravou</span>' : '') + '</div></div>' +
+      '<div style="text-align:right"><div class="vl">' + brl(f.valor) + '</div>' +
+      (agora ? '<div class="det">enviando…</div>' :
+        '<button class="chip' + (armado ? ' armado' : '') + '" style="margin-top:4px" onclick="cancelarEnvio(\'' + f.id + '\')">' + (armado ? 'Confirmar' : 'Cancelar') + '</button>') +
+      '</div></div>';
+  });
+  abrir(h + '</div><button class="btn claro" onclick="fechar()">Fechar</button>');
+}
+function cancelarEnvio(id) {
+  if (id === enviandoId) return verFila();
+  if (cancelarArmado !== id) { cancelarArmado = id; return verFila(); } // 1º toque arma, 2º confirma
+  cancelarArmado = null;
+  FILA = FILA.filter(function (f) { return f.id !== id; }); gravar('fila', FILA);
+  pintarFila(); avisoBloco(); if (vista === 'lista') pintarLista(CACHE_LISTA[tipoLista + mesLista], false);
+  sinc(FILA.length ? FILA.length + ' na fila' : 'Fila vazia');
+  verFila();
+}
+
 function tentarDeNovo(id) { FILA.forEach(function (f) { if (f.id === id) delete f.erro; }); gravar('fila', FILA); enviarFila(); pintarFila(); }
 function descartar(id) { FILA = FILA.filter(function (f) { return f.id !== id; }); gravar('fila', FILA); pintarFila(); avisoBloco(); }
 
@@ -190,6 +218,7 @@ function trocarTipo(t) {
   });
   document.querySelectorAll('.so-' + t).forEach(function (el) { el.classList.remove('oculto'); });
   $('rotNome').textContent = t === 'investimento' ? 'Descrição' : 'Nome';
+  if (montado) { surgir('atalhos'); surgir('cartaoForm'); }
   $('btnSalvar').textContent = editando ? 'Salvar alterações' : 'Salvar ' + t;
   pintarAtalhos(); avisoBloco(); validar();
 }
@@ -303,12 +332,12 @@ $('subcategoria').onchange = function () { subChip(); validar(); };
 ['nome', 'valor', 'parcela', 'de'].forEach(function (id) { $(id).oninput = validar; });
 $('btnSalvar').onclick = function () { salvar(false); };
 $('btnTopo').onclick = abrirMenu;
-$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); pintarTetos(); };
+$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); pintarTetos(); surgir('listaTetos'); };
 $('btnSalvarTetos').onclick = salvarTetos;
 $('btnNovaCaixinha').onclick = function () { var i = vagaLivre(); if (i >= 0) editarCaixinha(i); };
 $('btnApagar').onclick = pedirApagar;
-$('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); } };
-$('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); };
+$('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); surgir('itens'); } };
+$('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); surgir('itens'); };
 window.addEventListener('popstate', voltar);
 window.addEventListener('online', function () { enviarFila(); buscarListas(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFila(); });
@@ -404,7 +433,10 @@ function apagarModelo(i) { MODELOS.splice(i, 1); gravar('modelos', MODELOS); pin
 
 // ---------- lista do mês, editar e apagar ----------
 var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Metas e tetos', caixinhas:'Caixinhas' };
+var ORDEM_VISTA = { form:0, lista:1, tetos:1, caixinhas:1, editar:2 };
+function surgir(id) { var el = $(id); if (!el) return; el.classList.remove('surge'); void el.offsetWidth; el.classList.add('surge'); }
 function mostrarVista(v) {
+  var dir = ORDEM_VISTA[v] >= ORDEM_VISTA[vista] ? 'entra' : 'volta';
   vista = v;
   var noForm = v === 'form' || v === 'editar';
   $('app').classList.toggle('oculto', !noForm);
@@ -416,10 +448,15 @@ function mostrarVista(v) {
   $('titulo').textContent = v === 'editar' ? 'Editar ' + editando.tipo : TITULOS[v];
   $('acoesEdicao').classList.toggle('oculto', v !== 'editar');
   $('seletor').classList.toggle('oculto', v === 'editar');
+  var tela = { form:'app', editar:'app', lista:'lista', tetos:'tetos', caixinhas:'telaCaixinhas' }[v];
+  ['app', 'lista', 'tetos', 'telaCaixinhas'].forEach(function (id) { $(id).classList.remove('entra', 'volta'); });
+  void $(tela).offsetWidth; // reinicia a animação
+  $(tela).classList.add(dir);
   window.scrollTo(0, 0);
 }
 
 function voltar() {
+  if ($('veuSel').classList.contains('aberto')) $('veuSel').classList.remove('aberto');
   if ($('veu').classList.contains('aberto')) fechar();
   if (vista === 'editar') { sairEdicao(); mostrarVista('lista'); mostrarLista(); }
   else if (vista !== 'form') { mostrarVista('form'); }
@@ -472,8 +509,8 @@ function pintarLista(linhas, carregando) {
   var t = tipoLista, m = mesLista, h = '';
   var pend = FILA.filter(function (f) { return f.tipo === t && f.mes === m; });
   pend.forEach(function (f) {
-    h += '<div class="item pendente"><div class="esq"><div class="nm">⏳ ' + esc(f.nome) + '</div><div class="det">' +
-      (f.erro ? 'Não gravou: ' + esc(f.erro) : 'Ainda indo para a planilha') + '</div></div><div class="vl">' + brl(f.valor) + '</div></div>';
+    h += '<button class="item pendente" onclick="verFila()"><div class="esq"><div class="nm">⏳ ' + esc(f.nome) + '</div><div class="det">' +
+      (f.erro ? 'Não gravou: ' + esc(f.erro) : 'Na fila · toque para ver') + '</div></div><div class="vl">' + brl(f.valor) + '</div></button>';
   });
   (linhas || []).forEach(function (l, i) {
     h += '<button class="item" onclick="editar(' + i + ')"><div class="esq"><div class="nm">' + esc(l.nome) + '</div><div class="det">' +
@@ -828,5 +865,72 @@ function salvarCaixinha(i) {
     lerCaixinhas(); buscarListas();
   }).catch(falhou);
 }
+
+// ---------- listas de escolha dentro do app (no lugar do menu nativo do celular) ----------
+// Cada <select> fica escondido e ganha um botão; tocar abre a lista numa folha do próprio app.
+(function () {
+  var orig = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(HTMLSelectElement.prototype, 'value', {
+    get: function () { return orig.get.call(this); },
+    set: function (v) { orig.set.call(this, v); rotularSel(this); }
+  });
+})();
+
+function rotularSel(sel) {
+  var b = sel._btn; if (!b) return;
+  var o = sel.options[sel.selectedIndex], t = o ? o.textContent : '';
+  if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+}
+
+function enfeitarSelects() {
+  Array.prototype.forEach.call(document.querySelectorAll('select'), function (sel) {
+    if (!sel._btn) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'selbtn';
+      b.appendChild(document.createElement('span'));
+      b.onclick = function () { abrirEscolha(sel); };
+      sel._btn = b; sel.style.display = 'none'; sel.parentNode.insertBefore(b, sel.nextSibling);
+    }
+    rotularSel(sel);
+  });
+}
+
+function abrirEscolha(sel) {
+  var rot = sel.closest('div') && sel.closest('div').querySelector('label.rot');
+  var titulo = rot ? rot.textContent : 'Escolha';
+  var f = $('folhaSel'), h = '<h2>' + esc(titulo) + '</h2><div class="opcoes">';
+  var itens = [];
+  Array.prototype.forEach.call(sel.children, function (c) {
+    if (c.tagName === 'OPTGROUP') {
+      h += '<div class="grp">' + esc(c.label) + '</div>';
+      Array.prototype.forEach.call(c.children, function (o) { h += botaoOpcao(o, itens); });
+    } else h += botaoOpcao(c, itens);
+  });
+  f.innerHTML = h + '</div>';
+  Array.prototype.forEach.call(f.querySelectorAll('.opcoes button'), function (b, i) {
+    b.onclick = function () {
+      sel.value = itens[i].value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      $('veuSel').classList.remove('aberto');
+    };
+  });
+  $('veuSel').classList.add('aberto');
+  var marcado = f.querySelector('.opcoes button.sel');
+  f.scrollTop = marcado ? Math.max(0, marcado.offsetTop - f.clientHeight / 2) : 0;
+}
+function botaoOpcao(o, itens) {
+  if (o.value === '' && /…$/.test(o.textContent)) return ''; // "Escolha…" não vira opção
+  itens.push(o);
+  return '<button class="' + (o.selected && o.value !== '' ? 'sel' : '') + '">' + esc(o.textContent) + '</button>';
+}
+$('veuSel').onclick = function (e) { if (e.target === $('veuSel')) $('veuSel').classList.remove('aberto'); };
+// Tocar na área escura fora da folha fecha (depois de salvar, também limpa o formulário).
+$('veu').onclick = function (e) {
+  if (e.target !== $('veu')) return;
+  var depoisDeSalvar = !!folhaAtual;
+  fechar(); if (depoisDeSalvar) limpar();
+};
+
+new MutationObserver(function () { enfeitarSelects(); }).observe(document.body, { childList: true, subtree: true });
+enfeitarSelects();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

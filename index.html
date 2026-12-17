@@ -61,6 +61,18 @@
   .cfg .nm select { flex:1; min-width:0; font:500 16px Roboto; border:0; border-bottom:1px solid var(--linha); background:none; padding:2px 0; }
   .cfg .dupla select { width:100%; font:400 16px Roboto; border:0; border-bottom:1px solid var(--linha); background:none; padding:2px 0; }
   .cfg .dupla .chip { margin-bottom:2px; }
+  .selbtn { width:100%; display:flex; align-items:center; gap:8px; border:0; background:none; font:400 17px Roboto; color:var(--texto); padding:2px 0; text-align:left; min-height:26px; }
+  .selbtn span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .selbtn::after { content:'▾'; color:var(--suave); font-size:14px; }
+  .linhaFiltro .selbtn { background:#fff; border-radius:10px; padding:10px 12px; font-size:16px; }
+  .cfg .nm .selbtn { flex:1; font:500 16px Roboto; border-bottom:1px solid var(--linha); }
+  .cfg .dupla .selbtn { font-size:16px; border-bottom:1px solid var(--linha); }
+  #veuSel { z-index:7; }
+  .opcoes { margin:0 -18px; }
+  .opcoes .grp { font:700 12px Montserrat; letter-spacing:.5px; text-transform:uppercase; color:var(--suave); padding:14px 18px 6px; }
+  .opcoes button { display:flex; width:100%; border:0; background:none; text-align:left; padding:13px 18px; font:400 17px Roboto; color:var(--texto); border-top:1px solid #F0F2F1; }
+  .opcoes button.sel { color:var(--verde); font-weight:700; background:#EEF5F2; }
+  .opcoes button.sel::after { content:'✓'; margin-left:auto; }
   .modelos .lin { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--linha); font-size:15px; }
   .modelos .lin button { border:0; background:#FDE3E1; color:#8A1F17; border-radius:8px; padding:6px 10px; font:500 13px Roboto; }
   main { padding:14px 16px 120px; max-width:520px; margin:0 auto; }
@@ -89,8 +101,21 @@
   .salvar button, .btn { width:100%; max-width:520px; display:block; margin:0 auto; border:0; border-radius:12px; background:var(--verde); color:#fff; font:600 17px Montserrat; padding:15px; }
   .salvar button:disabled { opacity:.5; }
   .btn.claro { background:#E3E7E4; color:var(--texto); margin-top:8px; }
-  .veu { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:flex-end; z-index:5; }
-  .veu.aberto { display:flex; }
+  .veu { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; z-index:5;
+         visibility:hidden; opacity:0; pointer-events:none; transition:opacity .22s ease, visibility 0s linear .28s; }
+  .veu.aberto { visibility:visible; opacity:1; pointer-events:auto; transition:opacity .22s ease; }
+  .veu .folha { transform:translateY(100%); transition:transform .28s cubic-bezier(.2,.8,.2,1); }
+  .veu.aberto .folha { transform:none; }
+  .entra { animation:entra .24s cubic-bezier(.2,.8,.2,1); }
+  .volta { animation:volta .24s cubic-bezier(.2,.8,.2,1); }
+  .surge { animation:surge .22s ease; }
+  @keyframes surge { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @keyframes entra { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
+  @keyframes volta { from { opacity:0; transform:translateX(-28px); } to { opacity:1; transform:none; } }
+  header button { transition:transform .12s, background .12s; }
+  header button:active, .btn:active, .item:active, .atalho:active { transform:scale(.97); }
+  .btn, .item, .atalho { transition:transform .12s; }
+  @media (prefers-reduced-motion: reduce) { .veu, .veu .folha, .entra, .volta, .surge { transition:none; animation:none; } }
   .folha { background:#fff; width:100%; border-radius:20px 20px 0 0; padding:20px 18px 22px; max-width:520px; margin:0 auto; }
   .folha h2 { font:700 20px Montserrat; color:var(--verde); margin:0 0 4px; }
   .folha .sub { color:var(--suave); font-size:14px; margin-bottom:16px; }
@@ -104,6 +129,9 @@
   .oculto { display:none !important; }
   .status { font-size:14px; color:var(--suave); margin:-6px 0 14px; }
   .fila { background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:14px; }
+  .filaBtn { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; border:0; text-align:left; font:400 14px Roboto; color:var(--texto); }
+  .filaBtn b { color:var(--verde); white-space:nowrap; font-weight:500; }
+  .chip.armado { background:var(--vermelho); color:#fff; border-color:var(--vermelho); }
   .fila .acoes { display:flex; gap:8px; margin-top:8px; }
   .fila .acoes button { flex:1; border:0; border-radius:8px; padding:8px; font:500 14px Roboto; background:#E3E7E4; }
   header small { display:block; font:400 12px Roboto; opacity:.8; margin-top:2px; }
@@ -123,7 +151,7 @@
     </div>
     <div id="aviso"></div>
     <div id="atalhos"></div>
-    <div class="cartao">
+    <div class="cartao" id="cartaoForm">
       <div class="campo"><label class="rot" id="rotNome">Nome</label><input type="text" id="nome" autocomplete="off"></div>
       <div class="campo"><label class="rot">Valor</label><input id="valor" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></div>
       <div class="campo dupla">
@@ -177,6 +205,7 @@
 <div class="salvar"><button id="btnSalvar" disabled>Salvar despesa</button></div>
 
 <div class="veu" id="veu"><div class="folha" id="folha"></div></div>
+<div class="veu" id="veuSel"><div class="folha" id="folhaSel"></div></div>
 
 <script src="app.js"></script>
 </body>
