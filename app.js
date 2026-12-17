@@ -8,7 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-12'; // igual à do sw.js e à do index.html
+var VERSAO_APP = '2-13'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 3; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Despesa salva', entrada:'Entrada salva', investimento:'Investimento salvo' };
 
@@ -434,8 +434,8 @@ function gerenciarModelos() {
 function apagarModelo(i) { MODELOS.splice(i, 1); gravar('modelos', MODELOS); pintarAtalhos(); gerenciarModelos(); }
 
 // ---------- lista do mês, editar e apagar ----------
-var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Metas e tetos', caixinhas:'Caixinhas' };
-var ORDEM_VISTA = { form:0, lista:1, tetos:1, caixinhas:1, editar:2 };
+var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Metas e tetos', caixinhas:'Caixinhas', indicadores:'Indicadores' };
+var ORDEM_VISTA = { form:0, lista:1, tetos:1, caixinhas:1, indicadores:1, editar:2 };
 function surgir(id) { var el = $(id); if (!el) return; el.classList.remove('surge'); void el.offsetWidth; el.classList.add('surge'); }
 function mostrarVista(v) {
   var dir = ORDEM_VISTA[v] >= ORDEM_VISTA[vista] ? 'entra' : 'volta';
@@ -445,13 +445,14 @@ function mostrarVista(v) {
   $('lista').classList.toggle('oculto', v !== 'lista');
   $('tetos').classList.toggle('oculto', v !== 'tetos');
   $('telaCaixinhas').classList.toggle('oculto', v !== 'caixinhas');
+  $('telaInd').classList.toggle('oculto', v !== 'indicadores');
   document.querySelector('.salvar').classList.toggle('oculto', !noForm);
   $('btnTopo').classList.toggle('oculto', v !== 'form');
   $('titulo').textContent = v === 'editar' ? 'Editar ' + editando.tipo : TITULOS[v];
   $('acoesEdicao').classList.toggle('oculto', v !== 'editar');
   $('seletor').classList.toggle('oculto', v === 'editar');
-  var tela = { form:'app', editar:'app', lista:'lista', tetos:'tetos', caixinhas:'telaCaixinhas' }[v];
-  ['app', 'lista', 'tetos', 'telaCaixinhas'].forEach(function (id) { $(id).classList.remove('entra', 'volta'); });
+  var tela = { form:'app', editar:'app', lista:'lista', tetos:'tetos', caixinhas:'telaCaixinhas', indicadores:'telaInd' }[v];
+  ['app', 'lista', 'tetos', 'telaCaixinhas', 'telaInd'].forEach(function (id) { $(id).classList.remove('entra', 'volta'); });
   void $(tela).offsetWidth; // reinicia a animação
   $(tela).classList.add(dir);
   window.scrollTo(0, 0);
@@ -466,6 +467,7 @@ function voltar() {
 
 function abrirMenu() {
   abrir('<h2>Menu</h2><div class="menu" style="margin-top:12px">' +
+    '<button class="btn claro" onclick="irPara(\'indicadores\')">📊 Indicadores</button>' +
     '<button class="btn claro" onclick="irPara(\'lista\')">📋 Lançamentos do mês</button>' +
     '<button class="btn claro" onclick="irPara(\'tetos\')">🎯 Metas e tetos</button>' +
     '<button class="btn claro" onclick="irPara(\'caixinhas\')">🐷 Caixinhas</button></div>' +
@@ -477,6 +479,7 @@ function irPara(v) {
   if (v === 'lista') mostrarLista();
   if (v === 'tetos') { mesTetos = Number($('mes').value); $('mesTetos').value = mesTetos; mostrarVista('tetos'); pintarTetos(); lerTetos(); }
   if (v === 'caixinhas') { mostrarVista('caixinhas'); pintarCaixinhas(); lerCaixinhas(); }
+  if (v === 'indicadores') { mesInd = Number($('mes').value); abrirIndicadores(); }
 }
 
 function mostrarLista() {

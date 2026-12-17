@@ -1,7 +1,7 @@
 // Guarda o app no celular: abre na hora, até sem internet.
 // A cada mudança no app, subir VERSAO aqui, VERSAO_APP no app.js e o ?v= no index.html (os três iguais).
-var VERSAO = 'v2-12';
-var ARQUIVOS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+var VERSAO = 'v2-13';
+var ARQUIVOS = ['./', 'index.html', 'app.js', 'indicadores.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   self.skipWaiting();
   // cache: 'reload' busca cada arquivo direto do servidor, sem a cópia de 10 min do navegador,
