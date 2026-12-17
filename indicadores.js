@@ -532,3 +532,13 @@ function detCalor(l) {
   abrir('<h2>' + esc(g.tx('D', l)) + '</h2><div class="sub">No ano: ' + esc(g.tx('E', l) || '—') + ' · média ' + esc(g.tx('F', l) || '—') + '</div>' +
     '<div class="lst">' + (h || '<div class="vaziog">Sem gastos ainda.</div>') + '</div><button class="btn claro" onclick="fechar()">Fechar</button>');
 }
+
+// Pré-carga dos indicadores ao abrir o app: ano + os 12 meses (o mês atual primeiro).
+function preCarregarInd() {
+  var nada = function () {}, m0 = Number($('mes').value);
+  buscarInd('ano').catch(nada);
+  buscarMesInd(m0).catch(nada);
+  for (var m = 0; m < 12; m++) if (m !== m0) buscarMesInd(m).catch(nada);
+}
+// Se o app já pediu a carga antes deste arquivo existir, começa agora.
+if (typeof PEDIU_IND !== 'undefined' && PEDIU_IND) preCarregarInd();
