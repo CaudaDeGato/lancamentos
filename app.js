@@ -8,7 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-19'; // igual à do sw.js e à do index.html
+var VERSAO_APP = '2-20'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 4; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Gasto salvo', entrada:'Ganho salvo', investimento:'Investimento salvo' };
 // Cores da planilha (manual): cada mês tem a sua (a da guia da aba) e cada tipo de lançamento também.
@@ -967,8 +967,9 @@ function salvarTetos() {
 }
 
 // ---------- caixinhas (Metas do Ano, linhas 208–227: D nome, E alvo, F prazo, G saldo 01/01, J saldo real, M situação) ----------
+// Vaga 1 (Reserva): E208 é fórmula (alvo automático); N208 = "6 meses"/"12 meses"; P208 = texto da conta. O app nunca grava em E208.
 var MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-function faixaCx() { return CFG.aba + '!D' + CFG.cxIni + ':M' + CFG.cxFim; }
+function faixaCx() { return CFG.aba + '!D' + CFG.cxIni + ':P' + CFG.cxFim; }
 
 function lerCaixinhas() {
   if (!CONF || !navigator.onLine) return;
@@ -991,7 +992,7 @@ function pintarCaixinhas() {
   var h = '';
   CX.forEach(function (l, i) {
     if (!String(l[0]).trim()) return;
-    var det = [l[1] !== '' ? 'Alvo ' + brl(l[1]) : 'sem alvo', l[2] ? 'até ' + prazoTexto(l[2]) : '', l[9] || 'Ativa'].filter(String).join(' · ');
+    var det = [l[1] !== '' ? 'Alvo ' + brl(l[1]) + (i === 0 ? ' (auto, ' + (l[10] || '6 meses') + ')' : '') : (i === 0 ? 'alvo automático' : 'sem alvo'), l[2] ? 'até ' + prazoTexto(l[2]) : '', l[9] || 'Ativa'].filter(String).join(' · ');
     h += '<button class="item cx' + (l[9] === 'Encerrada' ? ' encerrada' : '') + '" onclick="editarCaixinha(' + i + ')"><div class="esq">' +
       '<span class="chipcx">' + esc(l[0]) + '</span><div class="det">' + esc(det) + '</div></div>' +
       '<div class="vl">' + (l[3] !== '' ? brl(l[3]) : '') + '</div></button>';
@@ -1010,7 +1011,12 @@ function editarCaixinha(i) {
   };
   var h = '<h2>' + (nova ? 'Nova caixinha' : esc(l[0])) + '</h2><div class="sub">Vaga ' + (i + 1) + (i === 0 ? ' · fixa da Reserva de emergência' : '') + '</div>' +
     (nova ? campo('cxNome', 'Nome', '', 'autocomplete="off"') : '') +
-    campo('cxAlvo', 'Alvo (R$)', mostraNum(l[1]), 'inputmode="decimal" placeholder="opcional"') +
+    (i === 0 ?
+      '<div class="campo"><label class="rot">Alvo automático</label><div class="chips" id="cxMeses">' +
+        ['6 meses', '12 meses'].map(function (s) { return '<button class="chip" onclick="mesesCx(\'' + s + '\')">' + s + ' de gastos</button>'; }).join('') +
+        '</div><div class="sub" style="margin-top:6px">Alvo hoje: ' + (l[1] !== '' ? brl(l[1]) : '—') + (l[12] ? ' · ' + esc(l[12]) : '') +
+        '. Usa a média dos meses já encerrados; antes disso, o teto do mês. Gastos pagos com caixinha ficam de fora.</div></div>' :
+      campo('cxAlvo', 'Alvo (R$)', mostraNum(l[1]), 'inputmode="decimal" placeholder="opcional"')) +
     campo('cxPrazo', 'Prazo (mês)', l[2] ? String(l[2]).slice(0, 7) : '', 'type="month"') +
     campo('cxSaldo', 'Saldo em 01/01 (R$)', mostraNum(l[3]), 'inputmode="decimal" placeholder="digite uma vez no ano"') +
     campo('cxReal', 'Saldo real hoje (R$)', mostraNum(l[6]), 'inputmode="decimal" placeholder="opcional; vale no lugar do estimado"');
@@ -1021,6 +1027,15 @@ function editarCaixinha(i) {
   h += '<button class="btn" style="margin-top:14px" onclick="salvarCaixinha(' + i + ')">Salvar caixinha</button><button class="btn claro" onclick="fechar()">Cancelar</button>';
   abrir(h);
   sitCx(situacaoCx);
+  if (i === 0) { mesesEscolha = l[10] === '12 meses' ? '12 meses' : '6 meses'; mesesCx(mesesEscolha); }
+}
+var mesesEscolha = '6 meses';
+function mesesCx(s) {
+  mesesEscolha = s;
+  if (!$('cxMeses')) return;
+  Array.prototype.forEach.call($('cxMeses').children, function (b) {
+    var sel = b.textContent.indexOf(s) === 0; b.classList.toggle('sel', sel); b.style.background = sel ? '#7B1E57' : '';
+  });
 }
 function sitCx(s) {
   situacaoCx = s;
@@ -1038,11 +1053,16 @@ function salvarCaixinha(i) {
   if (!online()) return;
   var prazo = $('cxPrazo').value ? $('cxPrazo').value + '-01' : '';
   var r = CFG.cxIni + i;
-  var grav = [
-    { faixa: CFG.aba + '!D' + r + ':G' + r, valores: [[nome, numero($('cxAlvo').value), prazo, numero($('cxSaldo').value)]] },
+  var grav = i === 0 ? [
+    { faixa: CFG.aba + '!F' + r + ':G' + r, valores: [[prazo, numero($('cxSaldo').value)]] },
+    { faixa: CFG.aba + '!N' + r, valores: [[mesesEscolha]] }
+  ] : [
+    { faixa: CFG.aba + '!D' + r + ':G' + r, valores: [[nome, numero($('cxAlvo').value), prazo, numero($('cxSaldo').value)]] }
+  ];
+  grav = grav.concat([
     { faixa: CFG.aba + '!J' + r, valores: [[numero($('cxReal').value)]] },
     { faixa: CFG.aba + '!M' + r, valores: [[i === 0 ? 'Ativa' : situacaoCx]] }
-  ];
+  ]);
   abrir('<h2>Salvando…</h2><div class="sub">' + esc(nome) + '</div>');
   gravarFaixas(grav).then(function () {
     abrir('<h2>✓ Caixinha salva</h2><div class="sub">' + esc(nome) + ' · a planilha já está atualizada.</div><button class="btn" onclick="fechar()">Ok</button>');
