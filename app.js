@@ -8,9 +8,10 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-13'; // igual à do sw.js e à do index.html
-var SCRIPT_MINIMO = 3; // versão do Codigo.gs que este app espera
-var TITULO = { despesa:'Despesa salva', entrada:'Entrada salva', investimento:'Investimento salvo' };
+var VERSAO_APP = '2-14'; // igual à do sw.js e à do index.html
+var SCRIPT_MINIMO = 4; // versão do Codigo.gs que este app espera
+var TITULO = { despesa:'Gasto salvo', entrada:'Ganho salvo', investimento:'Investimento salvo' };
+var NOME_TIPO = { despesa:'gasto', entrada:'ganho', investimento:'investimento' }; // nomes que aparecem na tela
 
 var $ = function (id) { return document.getElementById(id); };
 var brl = function (v) { return 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
@@ -220,7 +221,7 @@ function trocarTipo(t) {
   document.querySelectorAll('.so-' + t).forEach(function (el) { el.classList.remove('oculto'); });
   $('rotNome').textContent = t === 'investimento' ? 'Descrição' : 'Nome';
   if (montado) { surgir('atalhos'); surgir('cartaoForm'); }
-  $('btnSalvar').textContent = editando ? 'Salvar alterações' : 'Salvar ' + t;
+  $('btnSalvar').textContent = editando ? 'Salvar alterações' : 'Salvar ' + NOME_TIPO[t];
   pintarAtalhos(); avisoBloco(); validar();
 }
 
@@ -233,8 +234,8 @@ function avisoBloco() {
   if (!C) return;
   if (editando) { $('aviso').innerHTML = ''; validar(); return; }
   var m = Number($('mes').value), u = usadas(tipo, m), vagas = C.vagas[tipo], el = $('aviso');
-  if (u >= vagas) el.innerHTML = '<div class="aviso vermelho">O bloco de ' + tipo + 's de ' + C.meses[m] + ' está lotado (' + vagas + ' de ' + vagas + '). Não dá para gravar mais neste mês.</div>';
-  else if (u >= Math.ceil(vagas * C.alerta)) el.innerHTML = '<div class="aviso amarelo">Atenção: ' + u + ' de ' + vagas + ' linhas de ' + tipo + 's de ' + C.meses[m] + ' já usadas.</div>';
+  if (u >= vagas) el.innerHTML = '<div class="aviso vermelho">O bloco de ' + NOME_TIPO[tipo] + 's de ' + C.meses[m] + ' está lotado (' + vagas + ' de ' + vagas + '). Não dá para gravar mais neste mês.</div>';
+  else if (u >= Math.ceil(vagas * C.alerta)) el.innerHTML = '<div class="aviso amarelo">Atenção: ' + u + ' de ' + vagas + ' linhas de ' + NOME_TIPO[tipo] + 's de ' + C.meses[m] + ' já usadas.</div>';
   else el.innerHTML = '';
   validar();
 }

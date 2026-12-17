@@ -1,4 +1,4 @@
-// App de lançamentos — versão 2, etapa 2 (17/12/2026): lista do mês, editar e apagar,
+// App de lançamentos — script versão 4 (17/12/2026): nomes Gastos/Ganhos. Antes: versão 2, etapa 2 (17/12/2026): lista do mês, editar e apagar,
 // e funções genéricas (ler e gravar qualquer intervalo) para o app crescer sem trocar o script.
 // "Carteiro" da planilha: o app instalável (GitHub Pages) abre na hora e manda
 // os lançamentos para cá em segundo plano. Protegido por uma chave secreta.
@@ -11,12 +11,14 @@ var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho'
 
 // Cada bloco: título na coluna D, cabeçalho 3 linhas abaixo, depois as linhas de dados.
 // largura = quantas colunas (a partir de D) o app lê e grava naquele bloco.
+// Versão 4 (17/12/2026): Despesas viraram Gastos e Entradas viraram Ganhos. O script aceita
+// os nomes novos e os antigos, e acha o título mesmo com um ícone antes (ex.: "💸 Lançamento de Gastos — ...").
 var BLOCOS = {
-  despesa:      { titulo: 'Lançamento de Despesas',      cabecalho: 'Nome da despesa', vagas: 30, largura: 10 },
-  entrada:      { titulo: 'Lançamento de Entradas',      cabecalho: 'Nome da entrada', vagas: 15, largura: 6 },
-  investimento: { titulo: 'Lançamento de Investimentos', cabecalho: 'Descrição',       vagas: 15, largura: 6 }
+  despesa:      { titulos: ['Lançamento de Gastos', 'Lançamento de Despesas'], cabecalhos: ['Nome do gasto', 'Nome da despesa'], vagas: 30, largura: 10 },
+  entrada:      { titulos: ['Lançamento de Ganhos', 'Lançamento de Entradas'], cabecalhos: ['Nome do ganho', 'Nome da entrada'], vagas: 15, largura: 6 },
+  investimento: { titulos: ['Lançamento de Investimentos'],                    cabecalhos: ['Descrição'],                         vagas: 15, largura: 6 }
 };
-var VERSAO_SCRIPT = 3;
+var VERSAO_SCRIPT = 4;
 var ALERTA = 0.9; // alerta amarelo a partir de 90% do bloco usado
 
 var PAGINA_APP = 'https://caudadegato.github.io/lancamentos/';
@@ -72,13 +74,18 @@ function mapaBlocos_(sh) {
   for (var i = 0; i < col.length; i++) {
     var t = String(col[i][0]);
     for (var tipo in BLOCOS) {
-      var b = BLOCOS[tipo];
-      if (t.indexOf(b.titulo + ' — ') !== 0) continue;
-      var mes = MESES.indexOf(t.substring(b.titulo.length + 3).split(' de ')[0]);
+      var b = BLOCOS[tipo], resto = null;
+      for (var k = 0; k < b.titulos.length && resto === null; k++) {
+        var pos = t.indexOf(b.titulos[k] + ' — ');
+        if (pos >= 0 && pos <= 4) resto = t.substring(pos + b.titulos[k].length + 3);
+      }
+      if (resto === null) continue;
+      var mes = MESES.indexOf(resto.split(' de ')[0]);
       if (mes < 0) continue;
       var linhaCab = i + 1 + 3; // 1-based
-      if (String((col[linhaCab - 1] || [''])[0]) !== b.cabecalho) {
-        throw new Error('Não achei o cabeçalho "' + b.cabecalho + '" na linha ' + linhaCab + ' da Dados.');
+      var cab = String((col[linhaCab - 1] || [''])[0]);
+      if (b.cabecalhos.indexOf(cab) < 0) {
+        throw new Error('Não achei o cabeçalho "' + b.cabecalhos[0] + '" na linha ' + linhaCab + ' da Dados.');
       }
       mapa[tipo + mes] = linhaCab + 1;
     }
@@ -88,7 +95,7 @@ function mapaBlocos_(sh) {
 
 function primeiraLinha_(mapa, tipo, mes) {
   var l = mapa[tipo + mes];
-  if (!l) throw new Error('Não achei o bloco de ' + tipo + ' de ' + MESES[mes] + ' na Dados.');
+  if (!l) throw new Error('Não achei o bloco de ' + ({ despesa: 'gastos', entrada: 'ganhos', investimento: 'investimentos' })[tipo] + ' de ' + MESES[mes] + ' na Dados.');
   return l;
 }
 

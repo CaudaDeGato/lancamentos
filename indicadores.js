@@ -53,7 +53,7 @@ function kpi(rot, val, sub, extra, opc) {
     (extra ? '<div class="ks" style="color:' + (corSeta(extra, opc.inverso) || 'var(--suave)') + '">' + esc(extra) + '</div>' : '') + '</div>';
 }
 function grade2(h) { return '<div class="kg">' + h + '</div>'; }
-// "TOTAL DE DESPESAS" → "Total de despesas"
+// "TOTAL DE GASTOS" → "Total de gastos"
 function cap(t) { t = String(t); var base = t.replace(/\(mínimo\)/g, ''); return base === base.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; }
 function nota(t, tipo) { return t ? '<div class="indnota' + (tipo ? ' ' + tipo : '') + '">' + esc(t) + '</div>' : ''; }
 function olho(t) { return t ? '<div class="olho"><b>Fique de olho</b>' + esc(t) + '</div>' : ''; }
@@ -190,7 +190,7 @@ function carregarInd() {
   sinc('Lendo os indicadores…');
   var m = nomeMes(mesInd), faixas;
   if (abaInd === 'mes') faixas = ["'Dashboard " + m + "'!D1:Z", "'Metas " + m + "'!Y8:AN"];
-  else if (abaInd === 'cat') faixas = ["'Despesas " + m + "'!D1:W", "'Metas " + m + "'!Y8:AN"];
+  else if (abaInd === 'cat') faixas = ["'Gastos " + m + "'!D1:W", "'Metas " + m + "'!Y8:AN"];
   else faixas = ["'Metas do Ano'!D1:R", "'Metas do Ano'!AS1:AV13"];
   var pedidos = [lerFaixas(faixas)];
   if (abaInd === 'ano') pedidos.push(lerFaixasFormato(["'Metas do Ano'!D50:R90"]));
@@ -289,7 +289,7 @@ function tabelaItens(g, cols, ini, cores) {
 function telaMes(g) {
   var m = nomeMes(mesInd), h = '';
   // resumo
-  var r = g.acha('TOTAL DE DESPESAS');
+  var r = g.acha('TOTAL DE GASTOS');
   if (r) {
     var opc = [{ seta: 1 }, { seta: 1 }, { seta: 1 }, { seta: 1 }, { seta: 1 }];
     h += sec('Resumo de ' + m, grade2(cartoes(g, r, COLS5, opc)));
@@ -316,7 +316,7 @@ function telaMes(g) {
       grade2(kpi(g.tx('Q', rc), subiu, '', '', {}) + kpi(g.tx('U', rc), caiu, '', '', {})) +
       (rol ? olho(g.tx('Q', rol + 1)) : ''));
     var formas = tabelaItens(g, ['H', 'I', 'J'], rc + 1, CORES_FORMA);
-    h += sec('Despesas por forma de pagamento', rosca(formas));
+    h += sec('Gastos por forma de pagamento', rosca(formas));
   }
   // assinaturas, fixos e supérfluos
   [['ASSINATURAS X AVULSOS', 'Assinaturas x avulsos', ['#156B54', '#9CC5B5']],
@@ -355,9 +355,9 @@ function telaMes(g) {
   if (e) {
     var fp = g.acha('FONTE PRINCIPAL', 'D', e), rl = g.acha('RENDA LIVRE', 'D', e);
     var ent = tabelaItens(g, ['H', 'I', 'J'], e + 1, CORES_ENTRADA);
-    h += sec('Entradas de ' + m, grade2(kpi(g.tx('D', e), g.tx('D', e + 1), g.tx('D', e + 2), g.tx('D', e + 3), { inverso: 1 }) +
+    h += sec('Ganhos de ' + m, grade2(kpi(g.tx('D', e), g.tx('D', e + 1), g.tx('D', e + 2), g.tx('D', e + 3), { inverso: 1 }) +
       (fp ? kpi('Fonte principal', g.tx('D', fp + 1), g.tx('F', fp + 2) || g.tx('D', fp + 2)) : '') +
-      (rl ? kpi('Renda livre', g.tx('D', rl + 1), g.tx('D', rl + 2)) : '')) + rosca(ent, 'Nenhuma entrada neste mês ainda.') + olho(g.tx('L', e + 1)));
+      (rl ? kpi('Renda livre', g.tx('D', rl + 1), g.tx('D', rl + 2)) : '')) + rosca(ent, 'Nenhum ganho neste mês ainda.') + olho(g.tx('L', e + 1)));
   }
   // entradas x gastos
   var x = g.acha('SOBRA DO MÊS');
@@ -375,7 +375,7 @@ function telaMes(g) {
       barra = '<div class="gmeta">Para onde foi a renda</div>' + (segs ? '<div class="stk">' + segs + '</div>' : '') + '<div class="legc lg2">' + leg + '</div>';
     }
     var fxe = pf ? g.acha('🎯', 'D', pf, true) : 0;
-    h += sec('Entradas x gastos', grade2(kpi(g.tx('D', x), g.tx('D', x + 1), g.tx('D', x + 2), g.tx('D', x + 3), { negVermelho: 1, inverso: 1 }) +
+    h += sec('Ganhos x gastos', grade2(kpi(g.tx('D', x), g.tx('D', x + 1), g.tx('D', x + 2), g.tx('D', x + 3), { negVermelho: 1, inverso: 1 }) +
       cartoes(g, x, ['H', 'L', 'Q', 'U'], [{ seta: 1 }, { seta: 1 }, { seta: 1 }, { seta: 1, inverso: 1 }]) + (x2 ? cartoes(g, x2, ['D', 'H', 'L', 'Q']) : '')) + barra +
       (fxe ? faixa(g.tx('D', fxe), g.tx('D', fxe + 2)) + faixa(g.tx('L', fxe), g.tx('L', fxe + 2)) + faixa(g.tx('U', fxe), g.tx('U', fxe + 2)) : '') +
       (x2 ? olho(g.tx('U', x2 + 1)) : ''));
@@ -403,11 +403,11 @@ function telaMes(g) {
 }
 function ddmm2(t) { return /^\d{2}\/\d{2}\/\d{4}$/.test(t) ? t.slice(0, 5) : t; }
 
-// ---------- aba Categorias (Despesas {Mês}) ----------
+// ---------- aba Categorias (Gastos {Mês}) ----------
 function telaCat(g) {
   var c = catInd, m = nomeMes(mesInd), cor = corCat(c);
   var t = g.acha('Análise de ' + c + ' em', 'D', 1, true);
-  if (!t) return '<div class="vazio">Não achei ' + esc(c) + ' na aba Despesas ' + esc(m) + '.</div>';
+  if (!t) return '<div class="vazio">Não achei ' + esc(c) + ' na aba Gastos ' + esc(m) + '.</div>';
   var prox = g.acha('Análise de ', 'D', t + 1, true) || g.fim() + 1;
   var h = '';
   h += sec(c + ' em ' + m, grade2(cartoes(g, t + 3, COLS5, [{}, { corValor: cor }, {}, {}, {}])));
