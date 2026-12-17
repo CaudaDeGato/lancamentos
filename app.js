@@ -8,9 +8,49 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-16'; // igual à do sw.js e à do index.html
+var VERSAO_APP = '2-17'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 4; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Gasto salvo', entrada:'Ganho salvo', investimento:'Investimento salvo' };
+// Cores da planilha (manual): cada mês tem a sua (a da guia da aba) e cada tipo de lançamento também.
+// [título, subtítulo, tinta 90% branco, fundo 95% branco]
+var TEMA_MES = [['#084228','#062E1C','#E6ECEA','#F3F6F4'],['#7E3AB5','#58297F','#F2EBF8','#F9F5FB'],['#926900','#664A00','#FCF6E6','#FDFAF2'],
+  ['#2A52A0','#1D3970','#EAEEF6','#F4F6FA'],['#D32F2F','#942121','#FBEAEA','#FDF5F5'],['#0F766E','#0A534D','#E7F1F0','#F3F8F8'],
+  ['#A3268A','#721B61','#F6E9F3','#FAF4F9'],['#587E18','#3E5811','#F0F5E8','#F8FAF4'],['#4338A0','#2F2770','#ECEBF6','#F6F5FA'],
+  ['#C55408','#8A3B06','#FDEFE6','#FEF7F3'],['#0369A1','#024A71','#E6F0F6','#F2F8FA'],['#C2185B','#881140','#F9E8EF','#FCF3F7']];
+var TEMA_ANO = ['#5C6B62','#3F4A44','#ECEFED','#F4F6F5'];   // abas Dados e Metas do Ano (cinza)
+var TEMA_CX = ['#7B1E57','#561540','#F2E9EF','#F9F4F7'];    // caixinhas = cor de Investimentos
+var COR_TIPO = { despesa:'#E5484D', entrada:'#12B76A', investimento:'#7B1E57' };
+// Modo: claro (padrão), escuro ou amoled (preto puro). As cores do mês e dos tipos são as mesmas nos três.
+var MODO = JSON.parse(localStorage.getItem('modo') || '"claro"'), temaAplicado = '', temaAtual = null;
+document.documentElement.setAttribute('data-modo', MODO);
+function mistura(a, b, p) { // p = quanto de a
+  var x = function (h, i) { return parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); };
+  return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(x(a, i) * p + x(b, i) * (1 - p)).toString(16)).slice(-2); }).join('');
+}
+function aplicarTema(t) {
+  var k = MODO + t.join(); if (k === temaAplicado) return; temaAplicado = k; temaAtual = t;
+  var r = document.documentElement.style, escuro = MODO !== 'claro', base = MODO === 'amoled' ? '#000000' : '#101413';
+  r.setProperty('--verde', t[0]); r.setProperty('--escuro', t[1]);
+  r.setProperty('--tinta', escuro ? mistura(t[0], base, .28) : t[2]);
+  r.setProperty('--fundo', escuro ? (MODO === 'amoled' ? '#000000' : mistura(t[0], base, .08)) : t[3]);
+  r.setProperty('--destaque', escuro ? mistura(t[0], '#ffffff', .55) : t[0]);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', MODO === 'amoled' ? '#000000' : t[0]);
+}
+function trocarModo(m) {
+  MODO = m; gravar('modo', m); document.documentElement.setAttribute('data-modo', m);
+  if (temaAtual) { temaAplicado = ''; aplicarTema(temaAtual); }
+  abrirMenu();
+}
+// O tema segue o mês que está na tela.
+function temaDaTela() {
+  var m;
+  if (vista === 'lista') m = mesLista;
+  else if (vista === 'tetos') m = mesTetos;
+  else if (vista === 'caixinhas') return aplicarTema(TEMA_CX);
+  else if (vista === 'indicadores') { if (abaInd === 'ano') return aplicarTema(TEMA_ANO); m = mesInd; }
+  else m = Number($('mes').value);
+  aplicarTema(TEMA_MES[isNaN(m) ? new Date().getMonth() : m] || TEMA_MES[0]);
+}
 var NOME_TIPO = { despesa:'gasto', entrada:'ganho', investimento:'investimento' }; // nomes que aparecem na tela
 
 var $ = function (id) { return document.getElementById(id); };
@@ -55,7 +95,7 @@ function buscarListas() {
       if (c.erro) return fim(false, c.erro);
       C = c; gravar('listas', C); gravar('listasEm', Date.now());
       AVISO = (c.versaoScript || 0) < SCRIPT_MINIMO ? 'Script desatualizado: cole o Codigo.gs novo e faça Nova versão' : '';
-      montar(true); fim(true);
+      montar(true); temaDaTela(); fim(true);
       enviarFila();
       if (primeira) carregarTudo();
     })
@@ -67,7 +107,7 @@ function buscarListas() {
         $('carregando').innerHTML = 'Não consegui falar com a planilha.<br><br>' +
           (dev ? '<b>O link configurado termina em /dev.</b> Ele só funciona dentro do editor.<br>' : '') +
           'Cole aqui o "URL do app da Web" (termina em <b>/exec</b>), que aparece em Implantar › Gerenciar implantações:<br>' +
-          '<input id="novaUrl" type="url" style="background:#fff;border-radius:8px;padding:10px;margin:8px 0;font-size:14px" placeholder="https://script.google.com/macros/s/…/exec">' +
+          '<input id="novaUrl" type="url" style="background:var(--cartao);color:var(--texto);border-radius:8px;padding:10px;margin:8px 0;font-size:14px" placeholder="https://script.google.com/macros/s/…/exec">' +
           '<button class="btn" onclick="trocarUrl()">Usar este link</button><br>' +
           '<button class="btn" onclick="buscarListas()">Tentar de novo</button>' +
           '<button class="btn claro" onclick="window.open(CONF.url + \'?chave=\' + encodeURIComponent(CONF.chave))">Abrir o script para ver o erro</button>';
@@ -160,13 +200,33 @@ $('sinc').onclick = function (e) {
 document.addEventListener('click', function (e) { if (!$('painelCargas').contains(e.target)) fecharCargas(); });
 
 // Lê tudo de uma vez ao abrir o app, para os menus já abrirem prontos.
+// Ordem: o mês aberto primeiro, depois os outros. Listas de meses sem lançamento não precisam ir à planilha.
 function carregarTudo() {
   if (!CONF || !navigator.onLine || !C) return;
-  var m = Number($('mes').value), nada = function () {};
-  ['despesa', 'entrada', 'investimento'].forEach(function (t) { buscarLista(t, m).catch(nada); });
-  lerTetos(); lerCaixinhas();
-  if (typeof buscarInd === 'function') { buscarInd('mes', m).catch(nada); buscarInd('cat', m).catch(nada); buscarInd('ano', m).catch(nada); }
+  var m0 = Number($('mes').value), nada = function () {}, meses = [m0];
+  for (var i = 0; i < 12; i++) if (i !== m0) meses.push(i);
+  meses.forEach(function (m) {
+    ['despesa', 'entrada', 'investimento'].forEach(function (t) {
+      if (m !== m0 && C.uso && C.uso[t][m] === 0) { if (!CACHE_LISTA[t + m] || CACHE_LISTA[t + m].length) { CACHE_LISTA[t + m] = []; gravar('listaMes', CACHE_LISTA); } return; }
+      buscarLista(t, m).catch(nada);
+    });
+    if (m === m0) { lerTetos(); lerCaixinhas(); if (typeof buscarInd === 'function') buscarInd('ano').catch(nada); }
+    if (typeof buscarMesInd === 'function') buscarMesInd(m).catch(nada);
+  });
 }
+// No máximo 4 pedidos à planilha ao mesmo tempo (o Apps Script engasga com muitos juntos).
+var NA_VEZ = 0, ESPERANDO = [];
+function naFila(f) {
+  return new Promise(function (ok, falha) {
+    ESPERANDO.push(function () {
+      NA_VEZ++;
+      var fim = function () { NA_VEZ--; proximoDaFila(); };
+      f().then(function (v) { fim(); ok(v); }, function (e) { fim(); falha(e); });
+    });
+    proximoDaFila();
+  });
+}
+function proximoDaFila() { while (NA_VEZ < 4 && ESPERANDO.length) ESPERANDO.shift()(); }
 // Mesma leitura pedida duas vezes (ex.: abriu o menu enquanto carregava) = um pedido só.
 function umaVez(k, f) {
   if (EM_CURSO[k]) return EM_CURSO[k];
@@ -236,7 +296,7 @@ function pintar(el, cores, chave) {
   Array.prototype.forEach.call(el.children, function (b) {
     var sel = b.textContent === escolha[chave], cor = cores[b.textContent] || '#156B54';
     b.classList.toggle('sel', sel);
-    b.style.background = sel ? cor : '#fff';
+    b.style.background = sel ? cor : '';
     b.style.color = sel ? (CLAROS.indexOf(cor) >= 0 ? '#084228' : '#fff') : '';
   });
 }
@@ -273,11 +333,12 @@ function catDe(sub) { var c = ''; C.subcategorias.forEach(function (s) { if (s.s
 
 function mesPelaData() {
   if (mesTocado || !$('data').value) return;
-  $('mes').value = Number($('data').value.slice(5, 7)) - 1; avisoBloco();
+  $('mes').value = Number($('data').value.slice(5, 7)) - 1; avisoBloco(); temaDaTela();
 }
 
 function trocarTipo(t) {
   tipo = t;
+  document.documentElement.style.setProperty('--tipo', COR_TIPO[t]);
   Array.prototype.forEach.call($('seletor').children, function (b) { b.classList.toggle('ativo', b.dataset.t === t); });
   ['despesa', 'entrada', 'investimento'].forEach(function (x) {
     document.querySelectorAll('.so-' + x).forEach(function (el) { el.classList.add('oculto'); });
@@ -392,19 +453,19 @@ function subChip() {
 function abrir(html) { $('folha').innerHTML = html; $('veu').classList.add('aberto'); }
 function fechar() { $('veu').classList.remove('aberto'); folhaAtual = null; }
 
-$('seletor').onclick = function (e) { if (e.target.dataset.t) trocarTipo(e.target.dataset.t); };
+$('seletor').onclick = function (e) { var b = e.target.closest('button'); if (b && b.dataset.t) trocarTipo(b.dataset.t); };
 $('data').onchange = function () { mesPelaData(); validar(); };
-$('mes').onchange = function () { mesTocado = true; avisoBloco(); };
+$('mes').onchange = function () { mesTocado = true; avisoBloco(); temaDaTela(); };
 $('subcategoria').onchange = function () { subChip(); validar(); };
 ['nome', 'valor', 'parcela', 'de'].forEach(function (id) { $(id).oninput = validar; });
 $('btnSalvar').onclick = function () { salvar(false); };
 $('btnTopo').onclick = abrirMenu;
-$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); pintarTetos(); surgir('listaTetos'); };
+$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); temaDaTela(); pintarTetos(); surgir('listaTetos'); };
 $('btnSalvarTetos').onclick = salvarTetos;
 $('btnNovaCaixinha').onclick = function () { var i = vagaLivre(); if (i >= 0) editarCaixinha(i); };
 $('btnApagar').onclick = pedirApagar;
-$('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); surgir('itens'); } };
-$('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); surgir('itens'); };
+$('seletorLista').onclick = function (e) { var b = e.target.closest('button'); if (b && b.dataset.t) { tipoLista = b.dataset.t; mostrarLista(); surgir('itens'); } };
+$('mesLista').onchange = function () { mesLista = Number($('mesLista').value); temaDaTela(); mostrarLista(); surgir('itens'); };
 window.addEventListener('popstate', voltar);
 window.addEventListener('online', function () { enviarFila(); buscarListas(); carregarTudo(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFila(); });
@@ -418,7 +479,7 @@ if (!CONF) {
   $('carregando').textContent = 'Primeira abertura: lendo as listas da planilha…';
   buscarListas();
 } else {
-  montar(false);
+  montar(false); temaDaTela();
   pintarFila();
   // atualiza as listas em segundo plano no máximo a cada 10 minutos
   if (Date.now() - ler('listasEm', 0) > 600000) buscarListas(); else enviarFila();
@@ -515,7 +576,8 @@ function mostrarVista(v) {
   $('telaInd').classList.toggle('oculto', v !== 'indicadores');
   document.querySelector('.salvar').classList.toggle('oculto', !noForm);
   $('btnTopo').classList.toggle('oculto', v !== 'form');
-  $('titulo').textContent = v === 'editar' ? 'Editar ' + editando.tipo : TITULOS[v];
+  $('titulo').textContent = v === 'editar' ? 'Editar ' + NOME_TIPO[editando.tipo] : TITULOS[v];
+  temaDaTela();
   $('acoesEdicao').classList.toggle('oculto', v !== 'editar');
   $('seletor').classList.toggle('oculto', v === 'editar');
   var tela = { form:'app', editar:'app', lista:'lista', tetos:'tetos', caixinhas:'telaCaixinhas', indicadores:'telaInd' }[v];
@@ -538,6 +600,10 @@ function abrirMenu() {
     '<button class="btn claro" onclick="irPara(\'lista\')">📋 Lançamentos do mês</button>' +
     '<button class="btn claro" onclick="irPara(\'tetos\')">🎯 Metas e tetos</button>' +
     '<button class="btn claro" onclick="irPara(\'caixinhas\')">🐷 Caixinhas</button></div>' +
+    '<div class="sub" style="margin:14px 0 6px">Tema</div><div class="modos">' +
+    [['claro', '☀️ Claro'], ['escuro', '🌙 Escuro'], ['amoled', '⚫ AMOLED']].map(function (o) {
+      return '<button class="' + (MODO === o[0] ? 'sel' : '') + '" onclick="trocarModo(\'' + o[0] + '\')">' + o[1] + '</button>';
+    }).join('') + '</div>' +
     '<button class="btn" onclick="fechar()">Fechar</button>' +
     '<div class="sub" style="text-align:center;margin:12px 0 0">Versão do app ' + VERSAO_APP + '</div>');
 }
@@ -552,6 +618,7 @@ function irPara(v) {
 function mostrarLista() {
   if (vista !== 'lista') mostrarVista('lista');
   Array.prototype.forEach.call($('seletorLista').children, function (b) { b.classList.toggle('ativo', b.dataset.t === tipoLista); });
+  $('itens').style.borderLeftColor = COR_TIPO[tipoLista];
   $('mesLista').value = mesLista;
   var k = tipoLista + mesLista;
   pintarLista(CACHE_LISTA[k], !CACHE_LISTA[k]);
@@ -564,7 +631,7 @@ function mostrarLista() {
 function buscarLista(t, m) {
   return umaVez('lista' + t + m, function () {
     var fim = carga('Lançamentos: ' + NOME_TIPO[t] + 's de ' + (C ? C.meses[m] : MES_CAP[m]).toLowerCase());
-    return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=lista&tipo=' + t + '&mes=' + m)
+    return naFila(function () { return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=lista&tipo=' + t + '&mes=' + m); })
       .then(function (r) { return r.json(); })
       .then(function (r) {
         if (r.erro) throw new Error(r.erro);
@@ -578,6 +645,12 @@ function buscarLista(t, m) {
 
 function ddmm(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''; }
 
+// bolinha na cor da categoria (gasto), da categoria de ganho ou do movimento (investimento), como na planilha
+function corItem(t, l) {
+  if (t === 'despesa') return CORES_CAT[catDe(l.subcategoria)] || '#78909C';
+  if (t === 'entrada') return CORES_ENTRADA[l.categoria] || '#78909C';
+  return CORES_MOV[l.movimento] || '#7B1E57';
+}
 function detalhe(t, l) {
   if (t === 'despesa') return [ddmm(l.data), l.forma, l.subcategoria, l.parcela ? l.parcela + '/' + l.de : ''].filter(String).join(' · ');
   if (t === 'entrada') return [ddmm(l.data), l.categoria, l.obs].filter(String).join(' · ');
@@ -592,7 +665,7 @@ function pintarLista(linhas, carregando) {
       (f.erro ? 'Não gravou: ' + esc(f.erro) : 'Na fila · toque para ver') + '</div></div><div class="vl">' + brl(f.valor) + '</div></button>';
   });
   (linhas || []).forEach(function (l, i) {
-    h += '<button class="item" onclick="editar(' + i + ')"><div class="esq"><div class="nm">' + esc(l.nome) + '</div><div class="det">' +
+    h += '<button class="item" onclick="editar(' + i + ')"><div class="esq"><div class="nm"><i class="ponto" style="background:' + corItem(t, l) + '"></i>' + esc(l.nome) + '</div><div class="det">' +
       esc(detalhe(t, l)) + '</div></div><div class="vl">' + brl(l.valor) + '</div></button>';
   });
   if (!h) h = '<div class="vazio">' + (carregando ? 'Carregando…' : 'Nada lançado neste mês.') + '</div>';
@@ -662,9 +735,9 @@ function apagarAgora() {
 
 // ---------- conversa genérica com a planilha (script versão 3) ----------
 function lerFaixas(faixas) {
-  return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=ler&faixas=' + encodeURIComponent(JSON.stringify(faixas)))
+  return naFila(function () { return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=ler&faixas=' + encodeURIComponent(JSON.stringify(faixas)))
     .then(function (r) { return r.json(); })
-    .then(function (r) { if (r.erro) throw new Error(r.erro); return r.faixas; });
+    }).then(function (r) { if (r.erro) throw new Error(r.erro); return r.faixas; });
 }
 function gravarFaixas(gravacoes) {
   var corpo = { chave: CONF.chave, acao: 'gravar', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), gravacoes: gravacoes };
@@ -925,7 +998,7 @@ function sitCx(s) {
   situacaoCx = s;
   if (!$('cxSit')) return;
   Array.prototype.forEach.call($('cxSit').children, function (b) {
-    var sel = b.textContent === s; b.classList.toggle('sel', sel); b.style.background = sel ? (s === 'Ativa' ? '#156B54' : '#78909C') : '#fff';
+    var sel = b.textContent === s; b.classList.toggle('sel', sel); b.style.background = sel ? (s === 'Ativa' ? '#156B54' : '#78909C') : '';
   });
 }
 
