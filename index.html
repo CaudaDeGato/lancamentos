@@ -40,6 +40,22 @@
   .acoesEdicao { padding:14px 0 0; }
   .btn.perigo { background:#fff; color:var(--vermelho); border:1.5px solid var(--vermelho); margin-top:8px; }
   .btn.vermelho { background:var(--vermelho); }
+  .folha { max-height:88vh; overflow-y:auto; }
+  .menu .btn { margin-bottom:8px; text-align:left; padding:15px 18px; }
+  .cfg { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .cfg .nm { font-weight:500; font-size:16px; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .cfg .ponto { width:10px; height:10px; border-radius:50%; flex:none; }
+  .cfg .tipo { margin-left:auto; display:flex; gap:4px; }
+  .cfg .tipo button { border:1.5px solid var(--linha); background:#fff; border-radius:12px; padding:3px 9px; font:500 12px Roboto; color:var(--suave); }
+  .cfg .tipo button.sel { background:var(--verde); border-color:var(--verde); color:#fff; }
+  .cfg .dupla input { border-bottom:1px solid var(--linha); }
+  .cfg input::placeholder { color:#A9B3AD; }
+  .rodape { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; font-weight:500; }
+  .cx { display:flex; align-items:center; gap:10px; }
+  .cx .esq { flex:1; min-width:0; }
+  .chipcx { display:inline-block; padding:3px 10px; border-radius:12px; background:#F2E8EE; color:#7B1E57; font-weight:700; font-size:14px; }
+  .encerrada { opacity:.55; }
+  .folha .campo input { width:100%; border:0; border-bottom:1px solid var(--linha); font:400 17px Roboto; color:var(--texto); background:none; padding:2px 0; outline:none; }
   .modelos .lin { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--linha); font-size:15px; }
   .modelos .lin button { border:0; background:#FDE3E1; color:#8A1F17; border-radius:8px; padding:6px 10px; font:500 13px Roboto; }
   main { padding:14px 16px 120px; max-width:520px; margin:0 auto; }
@@ -90,7 +106,7 @@
 </head>
 <body>
 <header><div class="tit"><span id="titulo">Novo lançamento</span><small id="sinc">&nbsp;</small></div>
-  <button id="btnTopo" class="oculto">Lista do mês</button></header>
+  <button id="btnTopo" class="oculto">☰ Menu</button></header>
 <main>
   <div id="carregando" class="carregando oculto"></div>
   <div id="fila"></div>
@@ -140,6 +156,18 @@
     <div class="linhaFiltro"><select id="mesLista"></select></div>
     <div class="resumo" id="resumoLista"></div>
     <div class="itens" id="itens"></div>
+  </div>
+  <div id="tetos" class="oculto">
+    <div class="linhaFiltro"><select id="mesTetos"></select></div>
+    <div class="resumo">Padrão vale para todos os meses. Preencha o mês só para mudar aquele mês; vazio usa o padrão.</div>
+    <div id="listaTetos"></div>
+    <div class="rodape"><span>Teto do mês</span><span id="somaTetos">—</span></div>
+    <button class="btn" id="btnSalvarTetos">Salvar tetos</button>
+  </div>
+  <div id="telaCaixinhas" class="oculto">
+    <div class="resumo">Para trocar de caixinha, não renomeie: encerre e cadastre outra. A Reserva de emergência fica sempre na vaga 1.</div>
+    <div class="itens" id="listaCaixinhas"></div>
+    <button class="btn" id="btnNovaCaixinha" style="margin-top:12px">+ Nova caixinha</button>
   </div>
 </main>
 <div class="salvar"><button id="btnSalvar" disabled>Salvar despesa</button></div>

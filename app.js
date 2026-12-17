@@ -26,7 +26,10 @@ var HIST = ler('historico', []);        // últimos lançamentos feitos neste ce
 var MODELOS = ler('modelos', []);       // modelos salvos (preenchem tudo menos a data)
 var CACHE_LISTA = ler('listaMes', {});  // última cópia de cada lista do mês, para abrir na hora
 var vista = 'form', editando = null, ultimo = null;
-var tipoLista = 'despesa', mesLista = new Date().getMonth();
+var tipoLista = 'despesa', mesLista = new Date().getMonth(), mesTetos = new Date().getMonth();
+var TETOS = ler('cfgTetos', null), CX = ler('cfgCx', null);
+// Onde ficam as configurações na aba Metas do Ano (ver manual). Mudou a planilha? Ajuste só aqui.
+var CFG = { aba: "'Metas do Ano'", tetoIni: 147, tetoFim: 156, cxIni: 208, cxFim: 227 };
 
 // ---------- configuração pelo link (#url=...&chave=...) ----------
 (function () {
@@ -168,6 +171,7 @@ function montar(atualizacao) {
   if (vista === 'form') $('app').classList.remove('oculto');
   $('btnTopo').classList.toggle('oculto', vista !== 'form');
   $('mesLista').innerHTML = $('mes').innerHTML; $('mesLista').value = mesLista;
+  $('mesTetos').innerHTML = $('mes').innerHTML; $('mesTetos').value = mesTetos;
   if (!atualizacao) trocarTipo('despesa'); else { avisoBloco(); validar(); }
 }
 
@@ -205,7 +209,7 @@ function avisoBloco() {
   validar();
 }
 
-function valorNum() { var v = $('valor').value.replace(/[^\d,.-]/g, ''); if (v.indexOf(',') >= 0) v = v.replace(/\./g, '').replace(',', '.'); return Math.round(Number(v) * 100) / 100; }
+function valorNum() { var n = numero($('valor').value); return n === '' ? 0 : n; }
 
 function validar() {
   if (!C) return;
@@ -298,7 +302,10 @@ $('mes').onchange = function () { mesTocado = true; avisoBloco(); };
 $('subcategoria').onchange = function () { subChip(); validar(); };
 ['nome', 'valor', 'parcela', 'de'].forEach(function (id) { $(id).oninput = validar; });
 $('btnSalvar').onclick = function () { salvar(false); };
-$('btnTopo').onclick = function () { history.pushState({ v:'lista' }, ''); mostrarLista(); };
+$('btnTopo').onclick = abrirMenu;
+$('mesTetos').onchange = function () { guardarRascunhoTetos(); mesTetos = Number($('mesTetos').value); pintarTetos(); };
+$('btnSalvarTetos').onclick = salvarTetos;
+$('btnNovaCaixinha').onclick = function () { var i = vagaLivre(); if (i >= 0) editarCaixinha(i); };
 $('btnApagar').onclick = pedirApagar;
 $('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); } };
 $('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); };
@@ -396,13 +403,17 @@ function gerenciarModelos() {
 function apagarModelo(i) { MODELOS.splice(i, 1); gravar('modelos', MODELOS); pintarAtalhos(); gerenciarModelos(); }
 
 // ---------- lista do mês, editar e apagar ----------
+var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Tetos do mês', caixinhas:'Caixinhas' };
 function mostrarVista(v) {
   vista = v;
-  $('app').classList.toggle('oculto', v === 'lista');
+  var noForm = v === 'form' || v === 'editar';
+  $('app').classList.toggle('oculto', !noForm);
   $('lista').classList.toggle('oculto', v !== 'lista');
-  document.querySelector('.salvar').classList.toggle('oculto', v === 'lista');
+  $('tetos').classList.toggle('oculto', v !== 'tetos');
+  $('telaCaixinhas').classList.toggle('oculto', v !== 'caixinhas');
+  document.querySelector('.salvar').classList.toggle('oculto', !noForm);
   $('btnTopo').classList.toggle('oculto', v !== 'form');
-  $('titulo').textContent = v === 'lista' ? 'Lançamentos do mês' : editando ? 'Editar ' + editando.tipo : 'Novo lançamento';
+  $('titulo').textContent = v === 'editar' ? 'Editar ' + editando.tipo : TITULOS[v];
   $('acoesEdicao').classList.toggle('oculto', v !== 'editar');
   $('seletor').classList.toggle('oculto', v === 'editar');
   window.scrollTo(0, 0);
@@ -411,7 +422,21 @@ function mostrarVista(v) {
 function voltar() {
   if ($('veu').classList.contains('aberto')) fechar();
   if (vista === 'editar') { sairEdicao(); mostrarVista('lista'); mostrarLista(); }
-  else if (vista === 'lista') { mostrarVista('form'); }
+  else if (vista !== 'form') { mostrarVista('form'); }
+}
+
+function abrirMenu() {
+  abrir('<h2>Menu</h2><div class="menu" style="margin-top:12px">' +
+    '<button class="btn claro" onclick="irPara(\'lista\')">📋 Lançamentos do mês</button>' +
+    '<button class="btn claro" onclick="irPara(\'tetos\')">🎯 Tetos do mês</button>' +
+    '<button class="btn claro" onclick="irPara(\'caixinhas\')">🐷 Caixinhas</button></div>' +
+    '<button class="btn" onclick="fechar()">Fechar</button>');
+}
+function irPara(v) {
+  fechar(); history.pushState({ v: v }, '');
+  if (v === 'lista') mostrarLista();
+  if (v === 'tetos') { mesTetos = Number($('mes').value); $('mesTetos').value = mesTetos; mostrarVista('tetos'); pintarTetos(); lerTetos(); }
+  if (v === 'caixinhas') { mostrarVista('caixinhas'); pintarCaixinhas(); lerCaixinhas(); }
 }
 
 function mostrarLista() {
@@ -517,6 +542,183 @@ function apagarAgora() {
   pedidoAlterar('apagar')
     .then(function (r) { depoisDeAlterar(r, 'Lançamento apagado'); })
     .catch(function () { depoisDeAlterar({ erro: 'Sem conexão com a planilha. Tente de novo.' }); });
+}
+
+// ---------- conversa genérica com a planilha (script versão 3) ----------
+function lerFaixas(faixas) {
+  return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=ler&faixas=' + encodeURIComponent(JSON.stringify(faixas)))
+    .then(function (r) { return r.json(); })
+    .then(function (r) { if (r.erro) throw new Error(r.erro); return r.faixas; });
+}
+function gravarFaixas(gravacoes) {
+  var corpo = { chave: CONF.chave, acao: 'gravar', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), gravacoes: gravacoes };
+  return fetch(CONF.url, { method: 'POST', body: JSON.stringify(corpo) })
+    .then(function (r) { return r.json(); })
+    .then(function (r) { if (!r.ok) throw new Error(r.erro || 'Erro desconhecido.'); return r; });
+}
+function online() {
+  if (CONF && navigator.onLine) return true;
+  abrir('<h2>Sem internet</h2><div class="sub">Isto precisa falar com a planilha na hora. Tente quando a internet voltar.</div><button class="btn claro" onclick="fechar()">Fechar</button>');
+  return false;
+}
+function falhou(e) {
+  abrir('<h2>Não deu certo</h2><div class="sub">' + esc(e && e.message && e.message !== 'Failed to fetch' ? e.message : 'Sem conexão com a planilha. Nada foi mudado.') +
+    '</div><button class="btn claro" onclick="fechar()">Fechar</button>');
+}
+function numero(t) {
+  t = String(t).replace(/[^\d,.-]/g, '');
+  if (t === '') return '';
+  if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); // 6.000 = seis mil
+  var n = Number(t); return isFinite(n) ? Math.round(n * 100) / 100 : '';
+}
+function mostraNum(n) {
+  if (n === '' || n === null || n === undefined || isNaN(Number(n))) return '';
+  n = Math.round(Number(n) * 100) / 100;
+  return (n % 1 ? n.toFixed(2) : String(n)).replace('.', ',');
+}
+function letra(c) { var s = ''; while (c > 0) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = (c - m - 1) / 26; } return s; }
+
+// ---------- tetos do mês (Metas do Ano, linhas 147–156: D categoria, E tipo, F padrão, G:R jan..dez) ----------
+function faixaTetos() { return CFG.aba + '!D' + CFG.tetoIni + ':R' + (CFG.tetoFim + 1); }
+var rascunhoTipos = null;
+
+function lerTetos() {
+  if (!CONF || !navigator.onLine) return;
+  sinc('Lendo os tetos…');
+  lerFaixas([faixaTetos()]).then(function (f) {
+    TETOS = { valores: f[0].valores, textos: f[0].textos }; gravar('cfgTetos', TETOS);
+    rascunhoTipos = null;
+    if (vista === 'tetos') pintarTetos();
+    sinc('Tetos atualizados');
+  }).catch(function (e) { sinc('Tetos: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message)); });
+}
+
+function ehPct(tipo) { return String(tipo).indexOf('%') >= 0; }
+
+function pintarTetos() {
+  var el = $('listaTetos');
+  if (!TETOS) { el.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
+  if (!rascunhoTipos) rascunhoTipos = TETOS.valores.slice(0, 10).map(function (l) { return l[1] || 'R$'; });
+  var mesNome = C ? C.meses[mesTetos] : '';
+  var h = '';
+  for (var i = 0; i < 10; i++) {
+    var l = TETOS.valores[i], pct = ehPct(rascunhoTipos[i]), cor = CORES_CAT[l[0]] || '#78909C';
+    var fator = function (v) { return v === '' ? '' : pct ? mostraNum(v * 100) : mostraNum(v); };
+    h += '<div class="cfg"><div class="nm"><span class="ponto" style="background:' + cor + '"></span>' + esc(l[0]) +
+      '<span class="tipo"><button class="' + (!pct ? 'sel' : '') + '" onclick="tipoTeto(' + i + ',\'R$\')">R$</button>' +
+      '<button class="' + (pct ? 'sel' : '') + '" onclick="tipoTeto(' + i + ',\'% da renda\')">% renda</button></span></div>' +
+      '<div class="dupla"><div><label class="rot">Padrão' + (pct ? ' (%)' : ' (R$)') + '</label><input id="pd' + i + '" inputmode="decimal" value="' + fator(l[2]) + '" placeholder="sem teto"></div>' +
+      '<div><label class="rot">Só em ' + esc(mesNome) + '</label><input id="ms' + i + '" inputmode="decimal" value="' + fator(l[3 + mesTetos]) + '" placeholder="usa o padrão"></div></div></div>';
+  }
+  el.innerHTML = h;
+  $('somaTetos').textContent = TETOS.textos[10] ? TETOS.textos[10][3 + mesTetos] || '—' : '—';
+}
+
+function tipoTeto(i, t) { guardarRascunhoTetos(); rascunhoTipos[i] = t; pintarTetos(); }
+
+// Passa o que está digitado para a cópia local (para não perder ao trocar de mês ou de tipo).
+function guardarRascunhoTetos() {
+  if (!TETOS || !$('pd0')) return;
+  for (var i = 0; i < 10; i++) {
+    var pct = ehPct(rascunhoTipos[i]); // a tela foi desenhada com o tipo do rascunho
+    var conv = function (t) { var n = numero(t); return n === '' ? '' : pct ? Math.round(n * 100) / 10000 : n; };
+    TETOS.valores[i][2] = conv($('pd' + i).value);
+    TETOS.valores[i][3 + mesTetos] = conv($('ms' + i).value);
+  }
+}
+
+function salvarTetos() {
+  if (!online()) return;
+  guardarRascunhoTetos();
+  var valores = TETOS.valores.slice(0, 10).map(function (l, i) { return [rascunhoTipos[i]].concat(l.slice(2, 15)); });
+  abrir('<h2>Salvando tetos…</h2>');
+  gravarFaixas([{ faixa: CFG.aba + '!E' + CFG.tetoIni + ':R' + CFG.tetoFim, valores: valores }]).then(function () {
+    abrir('<h2>✓ Tetos salvos</h2><div class="sub">A planilha já está atualizada.</div><button class="btn" onclick="fechar()">Ok</button>');
+    lerTetos();
+  }).catch(falhou);
+}
+
+// ---------- caixinhas (Metas do Ano, linhas 208–227: D nome, E alvo, F prazo, G saldo 01/01, J saldo real, M situação) ----------
+var MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function faixaCx() { return CFG.aba + '!D' + CFG.cxIni + ':M' + CFG.cxFim; }
+
+function lerCaixinhas() {
+  if (!CONF || !navigator.onLine) return;
+  sinc('Lendo as caixinhas…');
+  lerFaixas([faixaCx()]).then(function (f) {
+    CX = f[0].valores; gravar('cfgCx', CX);
+    if (vista === 'caixinhas') pintarCaixinhas();
+    sinc('Caixinhas atualizadas');
+  }).catch(function (e) { sinc('Caixinhas: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message)); });
+}
+
+function prazoTexto(v) { return v ? MES_CURTO[Number(String(v).slice(5, 7)) - 1] + '/' + String(v).slice(0, 4) : ''; }
+function vagaLivre() { if (!CX) return -1; for (var i = 0; i < CX.length; i++) if (!String(CX[i][0]).trim()) return i; return -1; }
+
+function pintarCaixinhas() {
+  var el = $('listaCaixinhas');
+  if (!CX) { el.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
+  var h = '';
+  CX.forEach(function (l, i) {
+    if (!String(l[0]).trim()) return;
+    var det = [l[1] !== '' ? 'Alvo ' + brl(l[1]) : 'sem alvo', l[2] ? 'até ' + prazoTexto(l[2]) : '', l[9] || 'Ativa'].filter(String).join(' · ');
+    h += '<button class="item cx' + (l[9] === 'Encerrada' ? ' encerrada' : '') + '" onclick="editarCaixinha(' + i + ')"><div class="esq">' +
+      '<span class="chipcx">' + esc(l[0]) + '</span><div class="det">' + esc(det) + '</div></div>' +
+      '<div class="vl">' + (l[3] !== '' ? brl(l[3]) : '') + '</div></button>';
+  });
+  el.innerHTML = h || '<div class="vazio">Nenhuma caixinha cadastrada.</div>';
+  $('btnNovaCaixinha').disabled = vagaLivre() < 0;
+  $('btnNovaCaixinha').textContent = vagaLivre() < 0 ? 'As 20 vagas estão ocupadas' : '+ Nova caixinha';
+}
+
+var situacaoCx = 'Ativa';
+function editarCaixinha(i) {
+  var l = CX[i], nova = !String(l[0]).trim();
+  situacaoCx = l[9] || 'Ativa';
+  var campo = function (id, rot, val, extra) {
+    return '<div class="campo"><label class="rot">' + rot + '</label><input id="' + id + '" value="' + esc(val) + '" ' + (extra || '') + '></div>';
+  };
+  var h = '<h2>' + (nova ? 'Nova caixinha' : esc(l[0])) + '</h2><div class="sub">Vaga ' + (i + 1) + (i === 0 ? ' · fixa da Reserva de emergência' : '') + '</div>' +
+    (nova ? campo('cxNome', 'Nome', '', 'autocomplete="off"') : '') +
+    campo('cxAlvo', 'Alvo (R$)', mostraNum(l[1]), 'inputmode="decimal" placeholder="opcional"') +
+    campo('cxPrazo', 'Prazo (mês)', l[2] ? String(l[2]).slice(0, 7) : '', 'type="month"') +
+    campo('cxSaldo', 'Saldo em 01/01 (R$)', mostraNum(l[3]), 'inputmode="decimal" placeholder="digite uma vez no ano"') +
+    campo('cxReal', 'Saldo real hoje (R$)', mostraNum(l[6]), 'inputmode="decimal" placeholder="opcional; vale no lugar do estimado"');
+  if (i > 0 && !nova) {
+    h += '<div class="campo"><label class="rot">Situação</label><div class="chips" id="cxSit">' +
+      ['Ativa', 'Encerrada'].map(function (s) { return '<button class="chip" onclick="sitCx(\'' + s + '\')">' + s + '</button>'; }).join('') + '</div></div>';
+  }
+  h += '<button class="btn" style="margin-top:14px" onclick="salvarCaixinha(' + i + ')">Salvar caixinha</button><button class="btn claro" onclick="fechar()">Cancelar</button>';
+  abrir(h);
+  sitCx(situacaoCx);
+}
+function sitCx(s) {
+  situacaoCx = s;
+  if (!$('cxSit')) return;
+  Array.prototype.forEach.call($('cxSit').children, function (b) {
+    var sel = b.textContent === s; b.classList.toggle('sel', sel); b.style.background = sel ? (s === 'Ativa' ? '#156B54' : '#78909C') : '#fff';
+  });
+}
+
+function salvarCaixinha(i) {
+  var l = CX[i], nome = $('cxNome') ? $('cxNome').value.trim() : l[0];
+  if (!nome) return alert('Falta o nome.');
+  var repetida = CX.some(function (o, j) { return j !== i && String(o[0]).trim().toLowerCase() === nome.toLowerCase(); });
+  if (repetida) return alert('Já existe uma caixinha com esse nome (talvez encerrada). Use outro nome.');
+  if (!online()) return;
+  var prazo = $('cxPrazo').value ? $('cxPrazo').value + '-01' : '';
+  var r = CFG.cxIni + i;
+  var grav = [
+    { faixa: CFG.aba + '!D' + r + ':G' + r, valores: [[nome, numero($('cxAlvo').value), prazo, numero($('cxSaldo').value)]] },
+    { faixa: CFG.aba + '!J' + r, valores: [[numero($('cxReal').value)]] },
+    { faixa: CFG.aba + '!M' + r, valores: [[i === 0 ? 'Ativa' : situacaoCx]] }
+  ];
+  abrir('<h2>Salvando…</h2><div class="sub">' + esc(nome) + '</div>');
+  gravarFaixas(grav).then(function () {
+    abrir('<h2>✓ Caixinha salva</h2><div class="sub">' + esc(nome) + ' · a planilha já está atualizada.</div><button class="btn" onclick="fechar()">Ok</button>');
+    lerCaixinhas(); buscarListas();
+  }).catch(falhou);
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
