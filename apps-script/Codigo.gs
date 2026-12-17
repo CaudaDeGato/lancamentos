@@ -1,4 +1,5 @@
-// App de lançamentos — versão 2, etapa 2 (17/12/2026): lista do mês, editar e apagar
+// App de lançamentos — versão 2, etapa 2 (17/12/2026): lista do mês, editar e apagar,
+// e funções genéricas (ler e gravar qualquer intervalo) para o app crescer sem trocar o script.
 // "Carteiro" da planilha: o app instalável (GitHub Pages) abre na hora e manda
 // os lançamentos para cá em segundo plano. Protegido por uma chave secreta.
 // Grava despesas, entradas e investimentos no bloco do mês na aba Dados.
@@ -15,6 +16,7 @@ var BLOCOS = {
   entrada:      { titulo: 'Lançamento de Entradas',      cabecalho: 'Nome da entrada', vagas: 15, largura: 6 },
   investimento: { titulo: 'Lançamento de Investimentos', cabecalho: 'Descrição',       vagas: 15, largura: 6 }
 };
+var VERSAO_SCRIPT = 3;
 var ALERTA = 0.9; // alerta amarelo a partir de 90% do bloco usado
 
 var PAGINA_APP = 'https://caudadegato.github.io/lancamentos/';
@@ -34,7 +36,11 @@ function json_(obj) {
 function doGet(e) {
   try {
     if (!e || !e.parameter || e.parameter.chave !== chave_()) return json_({ erro: 'Chave inválida.' });
-    if (e.parameter.acao === 'lista') return json_(listar(e.parameter.tipo, Number(e.parameter.mes)));
+    var p = e.parameter;
+    if (p.acao === 'lista') return json_(listar(p.tipo, Number(p.mes)));
+    if (p.acao === 'ler') return json_(ler(JSON.parse(p.faixas), p.formato === '1'));
+    if (p.acao === 'abas') return json_(abas());
+    if (p.acao === 'versao') return json_({ versao: VERSAO_SCRIPT });
     return json_(carregar());
   } catch (err) {
     return json_({ erro: err.message });
@@ -47,6 +53,8 @@ function doPost(e) {
     var l = JSON.parse(e.postData.contents);
     if (l.chave !== chave_()) return json_({ erro: 'Chave inválida.' });
     if (l.acao === 'editar' || l.acao === 'apagar') return json_(alterar(l));
+    if (l.acao === 'ler') return json_(ler(l.faixas, !!l.formato));
+    if (l.acao === 'gravar') return json_(gravarFaixas(l));
     return json_(salvar(l));
   } catch (err) {
     return json_({ erro: err.message });
@@ -145,6 +153,7 @@ function carregar() {
   });
 
   return {
+    versaoScript: VERSAO_SCRIPT,
     ano: ANO,
     meses: MESES,
     vagas: { despesa: BLOCOS.despesa.vagas, entrada: BLOCOS.entrada.vagas, investimento: BLOCOS.investimento.vagas },
@@ -362,6 +371,105 @@ function alterar(l) {
       res = { ok: true, acao: 'editar', tipo: l.tipo, mes: mesNovo, mesAntigo: mes };
     }
     SpreadsheetApp.flush();
+    if (l.id) cache.put('id_' + l.id, JSON.stringify(res), 21600);
+    return res;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- funções genéricas: o app lê e grava qualquer intervalo ----------
+// Assim, indicadores, metas e configurações no app não precisam de script novo.
+
+function faixa_(a1) {
+  var ss = SpreadsheetApp.getActive();
+  var r = ss.getRange(a1);
+  if (!r) throw new Error('Intervalo não encontrado: ' + a1);
+  return r;
+}
+
+function celulaParaApp_(c) {
+  if (c instanceof Date) return Utilities.formatDate(c, 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss");
+  return c;
+}
+
+// Lê várias faixas numa chamada só. Com formato, traz também cores, negrito e mesclagens
+// (para o app desenhar um pedaço do painel do jeito que está na planilha).
+function ler(faixas, formato) {
+  if (!Array.isArray(faixas) || !faixas.length) throw new Error('Faltam as faixas.');
+  if (faixas.length > 40) throw new Error('No máximo 40 faixas por chamada.');
+  return {
+    faixas: faixas.map(function (a1) {
+      var r = faixa_(a1);
+      var o = {
+        faixa: a1,
+        linha: r.getRow(), coluna: r.getColumn(),
+        valores: r.getValues().map(function (l) { return l.map(celulaParaApp_); }),
+        textos: r.getDisplayValues()
+      };
+      if (formato) {
+        o.fundos = r.getBackgrounds();
+        o.cores = r.getFontColors();
+        o.negrito = r.getFontWeights();
+        o.tamanhos = r.getFontSizes();
+        o.alinhamentos = r.getHorizontalAlignments();
+        o.larguras = [];
+        o.alturas = [];
+        var sh = r.getSheet();
+        for (var c = 0; c < r.getNumColumns(); c++) o.larguras.push(sh.getColumnWidth(r.getColumn() + c));
+        for (var l = 0; l < r.getNumRows(); l++) o.alturas.push(sh.getRowHeight(r.getRow() + l));
+        o.mescladas = r.getMergedRanges().map(function (m) {
+          return { linha: m.getRow(), coluna: m.getColumn(), linhas: m.getNumRows(), colunas: m.getNumColumns() };
+        });
+      }
+      return o;
+    })
+  };
+}
+
+// Nomes e tamanhos das abas.
+function abas() {
+  return {
+    abas: SpreadsheetApp.getActive().getSheets().map(function (sh) {
+      return { nome: sh.getName(), id: sh.getSheetId(), linhas: sh.getMaxRows(), colunas: sh.getMaxColumns(),
+               oculta: sh.isSheetHidden() };
+    })
+  };
+}
+
+// Converte o que veio do app: texto "2027-01-05" vira data; "=..." é recusado (o app não grava fórmulas).
+function valorDoApp_(v) {
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return data_(v);
+  if (typeof v === 'string' && v.charAt(0) === '=') throw new Error('O app não grava fórmulas.');
+  if (v === null || v === undefined) return '';
+  return v;
+}
+
+// Grava valores em uma ou mais faixas: {gravacoes: [{faixa, valores}]}.
+// Trava de segurança: confere TUDO antes de gravar e recusa se alguma célula de destino tiver fórmula,
+// para o app nunca apagar uma conta da planilha.
+function gravarFaixas(l) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var cache = CacheService.getScriptCache();
+    if (l.id && cache.get('id_' + l.id)) return JSON.parse(cache.get('id_' + l.id));
+    var lista = l.gravacoes || [{ faixa: l.faixa, valores: l.valores }];
+    var prontos = lista.map(function (g) {
+      var r = faixa_(g.faixa);
+      var v = g.valores;
+      if (!Array.isArray(v) || v.length !== r.getNumRows() || v.some(function (x) { return !Array.isArray(x) || x.length !== r.getNumColumns(); })) {
+        throw new Error('Tamanho dos valores não bate com ' + g.faixa + '.');
+      }
+      var f = r.getFormulas();
+      for (var i = 0; i < f.length; i++) for (var j = 0; j < f[i].length; j++) {
+        if (f[i][j]) throw new Error('A célula ' + r.getCell(i + 1, j + 1).getA1Notation() + ' de ' + g.faixa + ' tem fórmula; não gravei nada.');
+      }
+      return { r: r, v: v.map(function (x) { return x.map(valorDoApp_); }) };
+    });
+    prontos.forEach(function (p) { p.r.setValues(p.v); });
+    SpreadsheetApp.flush();
+    var res = { ok: true, gravadas: prontos.length };
     if (l.id) cache.put('id_' + l.id, JSON.stringify(res), 21600);
     return res;
   } finally {

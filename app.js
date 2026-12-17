@@ -8,6 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
+var SCRIPT_MINIMO = 3; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Despesa salva', entrada:'Entrada salva', investimento:'Investimento salvo' };
 
 var $ = function (id) { return document.getElementById(id); };
@@ -45,7 +46,8 @@ function buscarListas() {
     .then(function (c) {
       if (c.erro) return sinc('Planilha: ' + c.erro);
       C = c; gravar('listas', C); gravar('listasEm', Date.now());
-      montar(true); sinc('Listas atualizadas');
+      if ((c.versaoScript || 0) < SCRIPT_MINIMO) sinc('Script desatualizado: cole o Codigo.gs novo e faça Nova versão');
+      montar(true); if ((c.versaoScript || 0) >= SCRIPT_MINIMO) sinc('Listas atualizadas');
       enviarFila();
     })
     .catch(function () {
