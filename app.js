@@ -21,7 +21,7 @@ var CONF = ler('conf', null);           // { url, chave }
 var C = ler('listas', null);            // última cópia das listas da planilha
 var FILA = ler('fila', []);             // lançamentos ainda não confirmados pela planilha
 var tipo = 'despesa', escolha = { forma:'', categoria:'', movimento:'', caixinha:'' }, mesTocado = false;
-var folhaAtual = null, enviando = false;
+var folhaAtual = null, enviando = false, enviandoId = null;
 var HIST = ler('historico', []);        // últimos lançamentos feitos neste celular (atalhos)
 var MODELOS = ler('modelos', []);       // modelos salvos (preenchem tudo menos a data)
 var CACHE_LISTA = ler('listaMes', {});  // última cópia de cada lista do mês, para abrir na hora
@@ -77,12 +77,12 @@ function enviarFila() {
   }
   var item = FILA.filter(function (f) { return !f.erro; })[0];
   if (!item) { pintarFila(); return; }
-  enviando = true; sinc('Enviando para a planilha…');
+  enviando = true; enviandoId = item.id; sinc('Enviando para a planilha…');
   var corpo = Object.assign({}, item, { chave: CONF.chave, confirmar: true });
   fetch(CONF.url, { method:'POST', body: JSON.stringify(corpo) })
     .then(function (r) { return r.json(); })
     .then(function (r) {
-      enviando = false;
+      enviando = false; enviandoId = null;
       if (r.ok) {
         FILA = FILA.filter(function (f) { return f.id !== item.id; });
         if (C) { C.uso[r.tipo][r.mes] = r.usadas; C.recentes[r.tipo][r.mes].push([item.valor, item.data]); gravar('listas', C); }
@@ -97,7 +97,7 @@ function enviarFila() {
       enviarFila();
     })
     .catch(function () {
-      enviando = false; pintarFila();
+      enviando = false; enviandoId = null; pintarFila();
       sinc('Sem internet: ' + FILA.length + ' na fila, envio quando voltar');
       if (folhaAtual === item.id) $('statusEnvio').textContent = 'Guardado no celular. Envio quando a internet voltar.';
     });
@@ -114,7 +114,7 @@ function sinc(t) { $('sinc').textContent = t; }
 function pintarFila() {
   var el = $('fila'), erros = FILA.filter(function (f) { return f.erro; }), pend = FILA.length - erros.length;
   var h = '';
-  if (pend) h += '<div class="fila">⏳ ' + pend + ' lançamento' + (pend > 1 ? 's' : '') + ' esperando para ir à planilha.</div>';
+  if (pend) h += '<button class="fila filaBtn" onclick="verFila()">⏳ ' + pend + ' lançamento' + (pend > 1 ? 's' : '') + ' esperando para ir à planilha <b>Ver fila ›</b></button>';
   erros.forEach(function (f) {
     h += '<div class="fila"><b>Não gravou:</b> ' + esc(f.nome) + ' · ' + brl(f.valor) + '<br>' + esc(f.erro) +
       '<div class="acoes"><button onclick="tentarDeNovo(\'' + f.id + '\')">Tentar de novo</button>' +
@@ -122,6 +122,34 @@ function pintarFila() {
   });
   el.innerHTML = h;
 }
+// ---------- fila de envio: ver e cancelar ----------
+var cancelarArmado = null;
+function verFila() {
+  if (!FILA.length) { fechar(); return; }
+  var h = '<h2>Fila de envio</h2><div class="sub">' + (navigator.onLine ? 'Enviando um por vez para a planilha.' : 'Sem internet: vão para a planilha quando ela voltar.') +
+    ' Cancelar tira o lançamento da fila; ele não vai para a planilha.</div><div class="itens" style="margin:0 0 12px;border:1px solid #DDE3DF">';
+  FILA.forEach(function (f) {
+    var agora = f.id === enviandoId, armado = cancelarArmado === f.id;
+    h += '<div class="item"><div class="esq"><div class="nm">' + esc(f.nome) + '</div><div class="det">' +
+      esc([f.tipo.charAt(0).toUpperCase() + f.tipo.slice(1), ddmm(f.data), C ? C.meses[f.mes] : ''].join(' · ')) +
+      (f.erro ? ' · <span style="color:#D93B30">não gravou</span>' : '') + '</div></div>' +
+      '<div style="text-align:right"><div class="vl">' + brl(f.valor) + '</div>' +
+      (agora ? '<div class="det">enviando…</div>' :
+        '<button class="chip' + (armado ? ' armado' : '') + '" style="margin-top:4px" onclick="cancelarEnvio(\'' + f.id + '\')">' + (armado ? 'Confirmar' : 'Cancelar') + '</button>') +
+      '</div></div>';
+  });
+  abrir(h + '</div><button class="btn claro" onclick="fechar()">Fechar</button>');
+}
+function cancelarEnvio(id) {
+  if (id === enviandoId) return verFila();
+  if (cancelarArmado !== id) { cancelarArmado = id; return verFila(); } // 1º toque arma, 2º confirma
+  cancelarArmado = null;
+  FILA = FILA.filter(function (f) { return f.id !== id; }); gravar('fila', FILA);
+  pintarFila(); avisoBloco(); if (vista === 'lista') pintarLista(CACHE_LISTA[tipoLista + mesLista], false);
+  sinc(FILA.length ? FILA.length + ' na fila' : 'Fila vazia');
+  verFila();
+}
+
 function tentarDeNovo(id) { FILA.forEach(function (f) { if (f.id === id) delete f.erro; }); gravar('fila', FILA); enviarFila(); pintarFila(); }
 function descartar(id) { FILA = FILA.filter(function (f) { return f.id !== id; }); gravar('fila', FILA); pintarFila(); avisoBloco(); }
 
@@ -481,8 +509,8 @@ function pintarLista(linhas, carregando) {
   var t = tipoLista, m = mesLista, h = '';
   var pend = FILA.filter(function (f) { return f.tipo === t && f.mes === m; });
   pend.forEach(function (f) {
-    h += '<div class="item pendente"><div class="esq"><div class="nm">⏳ ' + esc(f.nome) + '</div><div class="det">' +
-      (f.erro ? 'Não gravou: ' + esc(f.erro) : 'Ainda indo para a planilha') + '</div></div><div class="vl">' + brl(f.valor) + '</div></div>';
+    h += '<button class="item pendente" onclick="verFila()"><div class="esq"><div class="nm">⏳ ' + esc(f.nome) + '</div><div class="det">' +
+      (f.erro ? 'Não gravou: ' + esc(f.erro) : 'Na fila · toque para ver') + '</div></div><div class="vl">' + brl(f.valor) + '</div></button>';
   });
   (linhas || []).forEach(function (l, i) {
     h += '<button class="item" onclick="editar(' + i + ')"><div class="esq"><div class="nm">' + esc(l.nome) + '</div><div class="det">' +
