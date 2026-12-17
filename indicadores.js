@@ -170,12 +170,12 @@ function abrirIndicadores() {
   var sel = $('mesInd');
   if (!sel.options.length) {
     (C ? C.meses : MES_CAP).forEach(function (m, i) { var o = document.createElement('option'); o.value = i; o.textContent = m + (C ? ' ' + C.ano : ''); sel.appendChild(o); });
-    sel.onchange = function () { mesInd = Number(sel.value); carregarInd(); };
+    sel.onchange = function () { mesInd = Number(sel.value); temaDaTela(); carregarInd(); };
     Array.prototype.forEach.call($('seletorInd').children, function (b) {
-      b.onclick = function () { abaInd = b.dataset.t; carregarInd(); surgir('conteudoInd'); };
+      b.onclick = function () { abaInd = b.dataset.t; temaDaTela(); carregarInd(); surgir('conteudoInd'); };
     });
   }
-  sel.value = mesInd;
+  sel.value = mesInd; temaDaTela();
   carregarInd();
 }
 function chave() { return abaInd === 'ano' ? 'ano' : abaInd + mesInd; }
@@ -193,24 +193,36 @@ function carregarInd() {
     if (!CACHE_IND[k]) $('conteudoInd').innerHTML = '<div class="vazio">Não consegui ler a planilha.</div>';
   });
 }
-var NOME_ABA_IND = { mes: 'Indicadores do mês', cat: 'Indicadores por categoria', ano: 'Indicadores do ano' };
+// Mês e Categorias de um mês vêm num pedido só (Dashboard, Gastos e Metas do mês).
+function buscarMesInd(mes) {
+  return umaVez('indm' + mes, function () {
+    var m = nomeMes(mes), fim = carga('Indicadores de ' + m.toLowerCase());
+    return lerFaixas(["'Dashboard " + m + "'!D1:Z", "'Gastos " + m + "'!D1:W", "'Metas " + m + "'!Y8:AN"]).then(function (f) {
+      var d = f.map(enxugar);
+      CACHE_IND['mes' + mes] = [d[0], d[2]];
+      CACHE_IND['cat' + mes] = [d[1], d[2]];
+      guardarInd();
+      fim(true); return d;
+    }).catch(function (e) { fim(false, erroTexto(e)); throw e; });
+  });
+}
+function guardarInd() {
+  try { gravar('indicadores', CACHE_IND); }
+  catch (e) { // sem espaço no celular: guarda só o mês aberto e o ano
+    var fica = {}; ['ano', 'mes' + mesInd, 'cat' + mesInd].forEach(function (k) { if (CACHE_IND[k]) fica[k] = CACHE_IND[k]; });
+    try { gravar('indicadores', fica); } catch (e2) {}
+  }
+}
 function buscarInd(aba, mes) {
-  var k = aba === 'ano' ? 'ano' : aba + mes;
-  return umaVez('ind' + k, function () {
-  var fim = carga(NOME_ABA_IND[aba] + (aba === 'ano' ? '' : ' (' + nomeMes(mes).toLowerCase() + ')'));
-  var m = nomeMes(mes), faixas, abaInd = aba;
-  if (abaInd === 'mes') faixas = ["'Dashboard " + m + "'!D1:Z", "'Metas " + m + "'!Y8:AN"];
-  else if (abaInd === 'cat') faixas = ["'Gastos " + m + "'!D1:W", "'Metas " + m + "'!Y8:AN"];
-  else faixas = ["'Metas do Ano'!D1:R", "'Metas do Ano'!AS1:AV13"];
-  var pedidos = [lerFaixas(faixas)];
-  if (abaInd === 'ano') pedidos.push(lerFaixasFormato(["'Metas do Ano'!D50:R90"]));
-  return Promise.all(pedidos).then(function (rs) {
-    var d = rs[0].map(enxugar);
-    if (rs[1]) d.push({ linha: rs[1][0].linha, coluna: rs[1][0].coluna, textos: rs[1][0].textos, valores: [], fundos: rs[1][0].fundos });
-    CACHE_IND[k] = d;
-    try { gravar('indicadores', CACHE_IND); } catch (e) { CACHE_IND = {}; CACHE_IND[k] = d; }
-    fim(true); return d;
-  }).catch(function (e) { fim(false, erroTexto(e)); throw e; });
+  if (aba !== 'ano') return buscarMesInd(mes).then(function () { return CACHE_IND[aba + mes]; });
+  return umaVez('indano', function () {
+    var fim = carga('Indicadores do ano');
+    return Promise.all([lerFaixas(["'Metas do Ano'!D1:R", "'Metas do Ano'!AS1:AV13"]), lerFaixasFormato(["'Metas do Ano'!D50:R90"])]).then(function (rs) {
+      var d = rs[0].map(enxugar);
+      d.push({ linha: rs[1][0].linha, coluna: rs[1][0].coluna, textos: rs[1][0].textos, valores: [], fundos: rs[1][0].fundos });
+      CACHE_IND.ano = d; guardarInd();
+      fim(true); return d;
+    }).catch(function (e) { fim(false, erroTexto(e)); throw e; });
   });
 }
 // guarda só o que o app usa (o cache fica pequeno)
@@ -219,7 +231,7 @@ function enxugar(f) {
   return { linha: f.linha, coluna: f.coluna, textos: corta(f.textos), valores: corta(f.valores).map(function (r) { return r.map(function (x) { return typeof x === 'number' ? x : (x === '' ? '' : String(x).slice(0, 12)); }); }) };
 }
 function lerFaixasFormato(faixas) {
-  return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=ler&formato=1&faixas=' + encodeURIComponent(JSON.stringify(faixas)))
+  return naFila(function () { return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=ler&formato=1&faixas=' + encodeURIComponent(JSON.stringify(faixas))); })
     .then(function (r) { return r.json(); })
     .then(function (r) { if (r.erro) throw new Error(r.erro); return r.faixas; });
 }
@@ -477,7 +489,7 @@ function telaAno(g, a, placarF) {
       var cor = x.c[0] === 'Total' ? '#156B54' : corCat(x.c[0]);
       hm += '<button class="lin" onclick="detCalor(' + x.l + ')"><span>' + esc(x.c[0]) + '</span>' + vs.map(function (v) {
         var o = max > 0 && v ? 0.15 + 0.85 * v / max : 0;
-        return '<i style="background:' + (o ? hexA(cor, o) : '#F1F3F2') + '"></i>';
+        return '<i style="background:' + (o ? hexA(cor, o) : 'var(--neutro)') + '"></i>';
       }).join('') + '</button>';
     });
     h += sec('Gastos por categoria em cada mês', hm + '</div><div class="indnota">Quanto mais forte a cor, maior o gasto naquele mês. Toque numa linha para ver os valores.</div>');
