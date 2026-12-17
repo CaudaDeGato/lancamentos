@@ -196,7 +196,7 @@ function carregarInd() {
 // Mês e Categorias de um mês vêm num pedido só (Dashboard, Gastos e Metas do mês).
 function buscarMesInd(mes) {
   return umaVez('indm' + mes, function () {
-    var m = nomeMes(mes), fim = carga('Indicadores de ' + m.toLowerCase());
+    var m = nomeMes(mes), fim = carga('Indicadores de ' + m.toLowerCase(), function () { buscarMesInd(mes).then(redesenharInd).catch(function () {}); });
     return lerFaixas(["'Dashboard " + m + "'!D1:Z", "'Gastos " + m + "'!D1:W", "'Metas " + m + "'!Y8:AN"]).then(function (f) {
       var d = f.map(enxugar);
       CACHE_IND['mes' + mes] = [d[0], d[2]];
@@ -206,6 +206,7 @@ function buscarMesInd(mes) {
     }).catch(function (e) { fim(false, erroTexto(e)); throw e; });
   });
 }
+function redesenharInd() { var k = chave(); if (vista === 'indicadores' && CACHE_IND[k]) desenharInd(k, CACHE_IND[k]); }
 function guardarInd() {
   try { gravar('indicadores', CACHE_IND); }
   catch (e) { // sem espaço no celular: guarda só o mês aberto e o ano
@@ -216,7 +217,7 @@ function guardarInd() {
 function buscarInd(aba, mes) {
   if (aba !== 'ano') return buscarMesInd(mes).then(function () { return CACHE_IND[aba + mes]; });
   return umaVez('indano', function () {
-    var fim = carga('Indicadores do ano');
+    var fim = carga('Indicadores do ano', function () { buscarInd('ano').then(redesenharInd).catch(function () {}); });
     return Promise.all([lerFaixas(["'Metas do Ano'!D1:R", "'Metas do Ano'!AS1:AV13"]), lerFaixasFormato(["'Metas do Ano'!D50:R90"])]).then(function (rs) {
       var d = rs[0].map(enxugar);
       d.push({ linha: rs[1][0].linha, coluna: rs[1][0].coluna, textos: rs[1][0].textos, valores: [], fundos: rs[1][0].fundos });
