@@ -8,7 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-17'; // igual à do sw.js e à do index.html
+var VERSAO_APP = '2-18'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 4; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Gasto salvo', entrada:'Ganho salvo', investimento:'Investimento salvo' };
 // Cores da planilha (manual): cada mês tem a sua (a da guia da aba) e cada tipo de lançamento também.
@@ -87,7 +87,7 @@ function buscarListas() {
   if (!CONF || !navigator.onLine) return;
   if (EM_CURSO.listas) return;
   EM_CURSO.listas = true;
-  var fim = carga('Listas da planilha'), primeira = !C;
+  var fim = carga('Listas da planilha', buscarListas), primeira = !C;
   fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave))
     .then(function (r) { return r.json(); })
     .then(function (c) {
@@ -158,13 +158,19 @@ function trocarUrl() {
 
 // ---------- status das leituras, no topo ----------
 // Uma leitura só: mostra o nome dela. Várias juntas: "Carregando 2 de 9 ▾" e a seta abre a lista.
-var CARGAS = [], MSG = '', AVISO = '', EM_CURSO = {}, verRodada = false;
+var CARGAS = [], MSG = '', AVISO = '', EM_CURSO = {}, verRodada = false, retentando = false;
 function lendo() { return CARGAS.filter(function (c) { return c.estado === 'lendo'; }); }
 function sinc(t) { MSG = t; verRodada = false; if (!lendo().length) pintarStatus(); }
-function carga(nome) {
-  if (!lendo().length) CARGAS = []; // começa uma rodada nova
-  var c = { nome: nome, estado: 'lendo', msg: '' };
-  CARGAS.push(c); verRodada = true; pintarStatus();
+function carga(nome, refazer) {
+  // Tentar de novo: a linha que falhou volta a girar no mesmo lugar da lista.
+  var c = CARGAS.filter(function (x) { return x.nome === nome && x.estado === 'erro'; })[0];
+  if (c && retentando) { c.estado = 'lendo'; c.msg = ''; }
+  else {
+    if (!lendo().length) CARGAS = []; // começa uma rodada nova
+    c = { nome: nome, estado: 'lendo', msg: '' };
+    CARGAS.push(c);
+  }
+  c.refazer = refazer; verRodada = true; pintarStatus();
   return function (ok, msg) {
     if (c.estado !== 'lendo') return;
     c.estado = ok ? 'ok' : 'erro'; c.msg = msg || '';
@@ -179,7 +185,10 @@ function carga(nome) {
 }
 function erroTexto(e) { return e && e.message && e.message !== 'Failed to fetch' ? e.message : 'sem conexão'; }
 function pintarStatus() {
-  var el = $('sinc'), l = lendo(), varias = CARGAS.length > 1 && verRodada, t;
+  var el = $('sinc'), l = lendo(), t;
+  // Com falha, a seta fica para dar acesso ao botão de tentar de novo.
+  var falhou = !l.length && CARGAS.some(function (c) { return c.estado === 'erro'; });
+  var varias = (CARGAS.length > 1 && verRodada) || falhou;
   if (l.length) t = varias ? 'Carregando ' + (CARGAS.length - l.length) + ' de ' + CARGAS.length + '…' : 'Lendo ' + l[0].nome.toLowerCase() + '…';
   else t = AVISO || MSG || '\u00a0';
   el.innerHTML = esc(t) + (varias ? ' <span class="seta">▾</span>' : '');
@@ -187,10 +196,21 @@ function pintarStatus() {
   if (!varias) fecharCargas(); else if (!$('painelCargas').classList.contains('oculto')) pintarCargas();
 }
 function pintarCargas() {
-  $('painelCargas').innerHTML = CARGAS.map(function (c) {
+  var botao = !lendo().length && CARGAS.some(function (c) { return c.estado === 'erro' && c.refazer; }) ?
+    '<button class="btn claro" id="btnRetentar" onclick="retentar(event)">↻ Tentar de novo os que falharam</button>' : '';
+  $('painelCargas').innerHTML = botao + CARGAS.map(function (c) {
     var ic = c.estado === 'lendo' ? '<span class="gira"></span>' : c.estado === 'ok' ? '<span class="ok">✓</span>' : '<span class="er">!</span>';
     return '<div class="lc">' + ic + '<div><div>' + esc(c.nome) + '</div>' + (c.msg ? '<small>' + esc(c.msg) + '</small>' : '') + '</div></div>';
   }).join('');
+}
+// Só quando a pessoa toca no botão (nunca sozinho).
+function retentar(e) {
+  e.stopPropagation();
+  var falhas = CARGAS.filter(function (c) { return c.estado === 'erro' && c.refazer; });
+  retentando = true;
+  falhas.forEach(function (c) { c.refazer(); });
+  retentando = false;
+  pintarCargas();
 }
 function fecharCargas() { $('painelCargas').classList.add('oculto'); }
 $('sinc').onclick = function (e) {
@@ -214,7 +234,7 @@ function carregarTudo() {
     if (typeof buscarMesInd === 'function') buscarMesInd(m).catch(nada);
   });
 }
-// No máximo 4 pedidos à planilha ao mesmo tempo (o Apps Script engasga com muitos juntos).
+// No máximo 2 pedidos à planilha ao mesmo tempo (o Apps Script engasga com muitos juntos).
 var NA_VEZ = 0, ESPERANDO = [];
 function naFila(f) {
   return new Promise(function (ok, falha) {
@@ -226,7 +246,7 @@ function naFila(f) {
     proximoDaFila();
   });
 }
-function proximoDaFila() { while (NA_VEZ < 4 && ESPERANDO.length) ESPERANDO.shift()(); }
+function proximoDaFila() { while (NA_VEZ < 2 && ESPERANDO.length) ESPERANDO.shift()(); }
 // Mesma leitura pedida duas vezes (ex.: abriu o menu enquanto carregava) = um pedido só.
 function umaVez(k, f) {
   if (EM_CURSO[k]) return EM_CURSO[k];
@@ -630,7 +650,9 @@ function mostrarLista() {
 }
 function buscarLista(t, m) {
   return umaVez('lista' + t + m, function () {
-    var fim = carga('Lançamentos: ' + NOME_TIPO[t] + 's de ' + (C ? C.meses[m] : MES_CAP[m]).toLowerCase());
+    var fim = carga('Lançamentos: ' + NOME_TIPO[t] + 's de ' + (C ? C.meses[m] : MES_CAP[m]).toLowerCase(), function () {
+      buscarLista(t, m).then(function (linhas) { if (vista === 'lista' && tipoLista === t && mesLista === m) pintarLista(linhas, false); }).catch(function () {});
+    });
     return naFila(function () { return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=lista&tipo=' + t + '&mes=' + m); })
       .then(function (r) { return r.json(); })
       .then(function (r) {
@@ -794,7 +816,7 @@ function faixasMetas() {
 function lerTetos() {
   if (!CONF || !navigator.onLine) return;
   umaVez('tetos', function () {
-  var fim = carga('Metas e tetos');
+  var fim = carga('Metas e tetos', lerTetos);
   return lerFaixas(faixasMetas()).then(function (f) {
     METAS = { g: { cat: f[0].valores.slice(0, 10) }, soma: f[0].textos[10], rem: f[1].valores, remTxt: f[1].textos };
     GRUPOS.slice(1).forEach(function (g, i) { METAS.g[g.id] = f[2 + i].valores; });
@@ -945,7 +967,7 @@ function faixaCx() { return CFG.aba + '!D' + CFG.cxIni + ':M' + CFG.cxFim; }
 function lerCaixinhas() {
   if (!CONF || !navigator.onLine) return;
   umaVez('caixinhas', function () {
-    var fim = carga('Caixinhas');
+    var fim = carga('Caixinhas', lerCaixinhas);
     return lerFaixas([faixaCx()]).then(function (f) {
       CX = f[0].valores; gravar('cfgCx', CX);
       if (vista === 'caixinhas') pintarCaixinhas();
