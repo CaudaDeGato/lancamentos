@@ -13,7 +13,56 @@
           --amarelo:#F5B400; --vermelho:#D93B30; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:var(--texto); background:var(--fundo); }
-  header { background:var(--verde); color:#fff; padding:16px 18px; font-family:Montserrat, sans-serif; font-weight:700; font-size:20px; position:sticky; top:0; z-index:2; }
+  header { background:var(--verde); color:#fff; padding:16px 18px; font-family:Montserrat, sans-serif; font-weight:700; font-size:20px; position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:12px; }
+  header .tit { flex:1; min-width:0; }
+  header button { border:0; background:rgba(255,255,255,.16); color:#fff; border-radius:10px; padding:8px 12px; font:500 14px Roboto; white-space:nowrap; }
+  .atalhos { margin:0 -16px 12px; }
+  .atalhos .rot { font-size:12px; color:var(--suave); margin:0 16px 6px; }
+  .trilho { display:flex; gap:8px; overflow-x:auto; padding:0 16px 4px; scrollbar-width:none; }
+  .trilho::-webkit-scrollbar { display:none; }
+  .atalho { flex:none; border:0; background:#fff; border-radius:12px; padding:8px 12px; font:400 14px Roboto; color:var(--texto); text-align:left; max-width:200px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .atalho b { display:block; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .atalho span { font-size:12px; color:var(--suave); }
+  .atalho.modelo { border-left:4px solid var(--verde); }
+  .atalho.editar { background:#E3E7E4; color:var(--suave); align-self:stretch; }
+  .linhaFiltro { display:flex; gap:10px; margin-bottom:10px; }
+  .linhaFiltro select { background:#fff; border-radius:10px; padding:10px 12px; font-size:16px; }
+  .resumo { font-size:14px; color:var(--suave); margin:0 2px 10px; }
+  .itens { background:#fff; border-radius:14px; overflow:hidden; }
+  .item { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--linha); width:100%; background:none; border-left:0; border-right:0; border-top:0; text-align:left; font:inherit; color:inherit; }
+  .item:last-child { border-bottom:0; }
+  .item .esq { flex:1; min-width:0; }
+  .item .nm { font-weight:500; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .det { font-size:13px; color:var(--suave); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .vl { font-weight:500; font-size:16px; white-space:nowrap; }
+  .item.pendente { opacity:.55; }
+  .vazio { text-align:center; color:var(--suave); padding:30px 0; }
+  .acoesEdicao { padding:14px 0 0; }
+  .btn.perigo { background:#fff; color:var(--vermelho); border:1.5px solid var(--vermelho); margin-top:8px; }
+  .btn.vermelho { background:var(--vermelho); }
+  .folha { max-height:88vh; overflow-y:auto; }
+  .menu .btn { margin-bottom:8px; text-align:left; padding:15px 18px; }
+  .cfg { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .cfg .nm { font-weight:500; font-size:16px; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .cfg .ponto { width:10px; height:10px; border-radius:50%; flex:none; }
+  .cfg .tipo { margin-left:auto; display:flex; gap:4px; }
+  .cfg .tipo button { border:1.5px solid var(--linha); background:#fff; border-radius:12px; padding:3px 9px; font:500 12px Roboto; color:var(--suave); }
+  .cfg .tipo button.sel { background:var(--verde); border-color:var(--verde); color:#fff; }
+  .cfg .dupla input { border-bottom:1px solid var(--linha); }
+  .cfg input::placeholder { color:#A9B3AD; }
+  .rodape { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; font-weight:500; }
+  .cx { display:flex; align-items:center; gap:10px; }
+  .cx .esq { flex:1; min-width:0; }
+  .chipcx { display:inline-block; padding:3px 10px; border-radius:12px; background:#F2E8EE; color:#7B1E57; font-weight:700; font-size:14px; }
+  .encerrada { opacity:.55; }
+  .folha .campo input { width:100%; border:0; border-bottom:1px solid var(--linha); font:400 17px Roboto; color:var(--texto); background:none; padding:2px 0; outline:none; }
+  details.grupo { margin-bottom:10px; }
+  details.grupo summary { font:700 15px Montserrat; color:var(--verde); padding:12px 2px; cursor:pointer; }
+  .cfg .nm select { flex:1; min-width:0; font:500 16px Roboto; border:0; border-bottom:1px solid var(--linha); background:none; padding:2px 0; }
+  .cfg .dupla select { width:100%; font:400 16px Roboto; border:0; border-bottom:1px solid var(--linha); background:none; padding:2px 0; }
+  .cfg .dupla .chip { margin-bottom:2px; }
+  .modelos .lin { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--linha); font-size:15px; }
+  .modelos .lin button { border:0; background:#FDE3E1; color:#8A1F17; border-radius:8px; padding:6px 10px; font:500 13px Roboto; }
   main { padding:14px 16px 120px; max-width:520px; margin:0 auto; }
   .seletor { display:flex; background:#E3E7E4; border-radius:12px; padding:4px; margin-bottom:14px; }
   .seletor button { flex:1; border:0; background:none; padding:10px 0; border-radius:9px; font:500 15px Roboto; color:var(--suave); }
@@ -61,7 +110,8 @@
 </style>
 </head>
 <body>
-<header>Novo lançamento<small id="sinc">&nbsp;</small></header>
+<header><div class="tit"><span id="titulo">Novo lançamento</span><small id="sinc">&nbsp;</small></div>
+  <button id="btnTopo" class="oculto">☰ Menu</button></header>
 <main>
   <div id="carregando" class="carregando oculto"></div>
   <div id="fila"></div>
@@ -72,6 +122,7 @@
       <button data-t="investimento">Invest.</button>
     </div>
     <div id="aviso"></div>
+    <div id="atalhos"></div>
     <div class="cartao">
       <div class="campo"><label class="rot" id="rotNome">Nome</label><input type="text" id="nome" autocomplete="off"></div>
       <div class="campo"><label class="rot">Valor</label><input id="valor" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></div>
@@ -96,6 +147,31 @@
       <div class="campo so-investimento"><label class="rot">Caixinha</label><div class="chips" id="caixinhas"></div></div>
       <div class="campo so-entrada so-investimento"><label class="rot">Observação</label><input type="text" id="obs" autocomplete="off"></div>
     </div>
+    <div class="acoesEdicao oculto" id="acoesEdicao">
+      <button class="btn perigo" id="btnApagar">Apagar lançamento</button>
+      <button class="btn claro" onclick="history.back()">Cancelar</button>
+    </div>
+  </div>
+  <div id="lista" class="oculto">
+    <div class="seletor" id="seletorLista">
+      <button data-t="despesa" class="ativo">Despesas</button>
+      <button data-t="entrada">Entradas</button>
+      <button data-t="investimento">Invest.</button>
+    </div>
+    <div class="linhaFiltro"><select id="mesLista"></select></div>
+    <div class="resumo" id="resumoLista"></div>
+    <div class="itens" id="itens"></div>
+  </div>
+  <div id="tetos" class="oculto">
+    <div class="linhaFiltro"><select id="mesTetos"></select></div>
+    <div class="resumo">Padrão vale para todos os meses. Preencha o mês só para mudar aquele mês; vazio usa o padrão. Um botão salva tudo.</div>
+    <div id="listaTetos"></div>
+    <button class="btn" id="btnSalvarTetos" style="position:sticky;bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.18)">Salvar metas</button>
+  </div>
+  <div id="telaCaixinhas" class="oculto">
+    <div class="resumo">Para trocar de caixinha, não renomeie: encerre e cadastre outra. A Reserva de emergência fica sempre na vaga 1.</div>
+    <div class="itens" id="listaCaixinhas"></div>
+    <button class="btn" id="btnNovaCaixinha" style="margin-top:12px">+ Nova caixinha</button>
   </div>
 </main>
 <div class="salvar"><button id="btnSalvar" disabled>Salvar despesa</button></div>

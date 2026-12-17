@@ -1,4 +1,5 @@
-// App de lançamentos — versão 2 (16/12/2026)
+// App de lançamentos — versão 2, etapa 2 (17/12/2026): lista do mês, editar e apagar,
+// e funções genéricas (ler e gravar qualquer intervalo) para o app crescer sem trocar o script.
 // "Carteiro" da planilha: o app instalável (GitHub Pages) abre na hora e manda
 // os lançamentos para cá em segundo plano. Protegido por uma chave secreta.
 // Grava despesas, entradas e investimentos no bloco do mês na aba Dados.
@@ -9,11 +10,13 @@ var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho'
              'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 // Cada bloco: título na coluna D, cabeçalho 3 linhas abaixo, depois as linhas de dados.
+// largura = quantas colunas (a partir de D) o app lê e grava naquele bloco.
 var BLOCOS = {
-  despesa:      { titulo: 'Lançamento de Despesas',      cabecalho: 'Nome da despesa', vagas: 30 },
-  entrada:      { titulo: 'Lançamento de Entradas',      cabecalho: 'Nome da entrada', vagas: 15 },
-  investimento: { titulo: 'Lançamento de Investimentos', cabecalho: 'Descrição',       vagas: 15 }
+  despesa:      { titulo: 'Lançamento de Despesas',      cabecalho: 'Nome da despesa', vagas: 30, largura: 10 },
+  entrada:      { titulo: 'Lançamento de Entradas',      cabecalho: 'Nome da entrada', vagas: 15, largura: 6 },
+  investimento: { titulo: 'Lançamento de Investimentos', cabecalho: 'Descrição',       vagas: 15, largura: 6 }
 };
+var VERSAO_SCRIPT = 3;
 var ALERTA = 0.9; // alerta amarelo a partir de 90% do bloco usado
 
 var PAGINA_APP = 'https://caudadegato.github.io/lancamentos/';
@@ -33,6 +36,11 @@ function json_(obj) {
 function doGet(e) {
   try {
     if (!e || !e.parameter || e.parameter.chave !== chave_()) return json_({ erro: 'Chave inválida.' });
+    var p = e.parameter;
+    if (p.acao === 'lista') return json_(listar(p.tipo, Number(p.mes)));
+    if (p.acao === 'ler') return json_(ler(JSON.parse(p.faixas), p.formato === '1'));
+    if (p.acao === 'abas') return json_(abas());
+    if (p.acao === 'versao') return json_({ versao: VERSAO_SCRIPT });
     return json_(carregar());
   } catch (err) {
     return json_({ erro: err.message });
@@ -44,6 +52,9 @@ function doPost(e) {
   try {
     var l = JSON.parse(e.postData.contents);
     if (l.chave !== chave_()) return json_({ erro: 'Chave inválida.' });
+    if (l.acao === 'editar' || l.acao === 'apagar') return json_(alterar(l));
+    if (l.acao === 'ler') return json_(ler(l.faixas, !!l.formato));
+    if (l.acao === 'gravar') return json_(gravarFaixas(l));
     return json_(salvar(l));
   } catch (err) {
     return json_({ erro: err.message });
@@ -142,6 +153,7 @@ function carregar() {
   });
 
   return {
+    versaoScript: VERSAO_SCRIPT,
     ano: ANO,
     meses: MESES,
     vagas: { despesa: BLOCOS.despesa.vagas, entrada: BLOCOS.entrada.vagas, investimento: BLOCOS.investimento.vagas },
@@ -258,6 +270,211 @@ function tetos_(mes, subs, subcategoria, forma) {
   var res = { mes: linha(10), categoria: null, foraDoTeto: forma === 'Caixinha' };
   for (var r = 0; r < 10; r++) if (t[r][0] === cat) res.categoria = linha(r);
   return res;
+}
+
+// ---------- etapa 2: lista do mês, editar e apagar ----------
+
+function iso_(d) {
+  return d instanceof Date ? Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd') : '';
+}
+
+function tipoValido_(tipo) {
+  if (!BLOCOS[tipo]) throw new Error('Tipo desconhecido.');
+}
+
+// Linha vazia de cada bloco: caixas de seleção ficam FALSE, nunca vazias.
+function linhaVazia_(tipo) {
+  if (tipo === 'despesa') return ['', '', '', '', '', '', '', false, false, false];
+  return ['', '', '', '', '', ''];
+}
+
+// Converte uma linha da planilha no formato que o app usa.
+function paraApp_(tipo, r, pos) {
+  var o = { pos: pos, nome: String(r[0]), valor: Number(r[1]) || 0, data: iso_(r[2]) };
+  if (tipo === 'despesa') {
+    o.forma = r[3]; o.subcategoria = r[4]; o.parcela = r[5] === '' ? '' : String(r[5]); o.de = r[6] === '' ? '' : String(r[6]);
+    o.assinatura = r[7] === true; o.fixo = r[8] === true; o.superfluo = r[9] === true;
+  } else if (tipo === 'entrada') {
+    o.categoria = r[3]; o.obs = String(r[5]);
+  } else {
+    o.movimento = r[3]; o.caixinha = r[4]; o.obs = String(r[5]);
+  }
+  return o;
+}
+
+// GET acao=lista: todos os lançamentos de um bloco do mês, com a posição de cada um.
+function listar(tipo, mes) {
+  tipoValido_(tipo);
+  var sh = dados_();
+  var mapa = mapaBlocos_(sh);
+  var bloco = sh.getRange(primeiraLinha_(mapa, tipo, mes), 4, BLOCOS[tipo].vagas, BLOCOS[tipo].largura).getValues();
+  var linhas = [];
+  bloco.forEach(function (r, i) { if (ocupada_(r)) linhas.push(paraApp_(tipo, r, i)); });
+  return { tipo: tipo, mes: mes, vagas: BLOCOS[tipo].vagas, linhas: linhas };
+}
+
+// Lê o bloco guardando as fórmulas (quem digitou =10+5 na planilha não perde a conta ao subir a linha).
+function lerComFormulas_(faixa) {
+  var v = faixa.getValues(), f = faixa.getFormulas();
+  return v.map(function (r, i) { return r.map(function (c, j) { return f[i][j] || c; }); });
+}
+
+// Apaga a linha pos do bloco: as de baixo sobem e a última fica vazia. Nenhuma linha da aba é apagada.
+function apagarDoBloco_(sh, mapa, tipo, mes, pos) {
+  var b = BLOCOS[tipo];
+  var faixa = sh.getRange(primeiraLinha_(mapa, tipo, mes), 4, b.vagas, b.largura);
+  var linhas = lerComFormulas_(faixa);
+  linhas.splice(pos, 1);
+  linhas.push(linhaVazia_(tipo));
+  faixa.setValues(linhas);
+}
+
+// POST acao=editar ou acao=apagar. Confere se a linha ainda é a mesma que o app mostrou.
+function alterar(l) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var cache = CacheService.getScriptCache();
+    if (l.id && cache.get('id_' + l.id)) return JSON.parse(cache.get('id_' + l.id));
+    tipoValido_(l.tipo);
+    var sh = dados_();
+    var mapa = mapaBlocos_(sh);
+    var mes = Number(l.mes), pos = Number(l.pos), b = BLOCOS[l.tipo];
+    if (!(pos >= 0 && pos < b.vagas)) throw new Error('Linha fora do bloco.');
+    var linhaPlanilha = primeiraLinha_(mapa, l.tipo, mes) + pos;
+    var atual = paraApp_(l.tipo, sh.getRange(linhaPlanilha, 4, 1, b.largura).getValues()[0], pos);
+    var o = l.original || {};
+    if (atual.nome !== String(o.nome) || atual.valor !== Number(o.valor) || atual.data !== o.data) {
+      return { erro: 'Esse lançamento mudou na planilha. Atualize a lista e tente de novo.', mudou: true };
+    }
+
+    var res;
+    if (l.acao === 'apagar') {
+      apagarDoBloco_(sh, mapa, l.tipo, mes, pos);
+      res = { ok: true, acao: 'apagar', tipo: l.tipo, mes: mes };
+    } else {
+      var novo = l.novo;
+      novo.tipo = l.tipo;
+      var linha = montarLinha_(novo);
+      var mesNovo = Number(novo.mes);
+      if (mesNovo === mes) {
+        sh.getRange(linhaPlanilha, 4, 1, linha.length).setValues([linha]);
+      } else {
+        // Mudou de mês: grava no bloco do outro mês e tira deste.
+        var destino = lerBloco_(sh, mapa, l.tipo, mesNovo);
+        var livre = -1;
+        for (var j = 0; j < destino.length; j++) { if (!ocupada_(destino[j])) { livre = j; break; } }
+        if (livre < 0) return { lotado: true, erro: 'O bloco de ' + MESES[mesNovo] + ' está lotado.', mesNome: MESES[mesNovo] };
+        sh.getRange(primeiraLinha_(mapa, l.tipo, mesNovo) + livre, 4, 1, linha.length).setValues([linha]);
+        apagarDoBloco_(sh, mapa, l.tipo, mes, pos);
+      }
+      res = { ok: true, acao: 'editar', tipo: l.tipo, mes: mesNovo, mesAntigo: mes };
+    }
+    SpreadsheetApp.flush();
+    if (l.id) cache.put('id_' + l.id, JSON.stringify(res), 21600);
+    return res;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- funções genéricas: o app lê e grava qualquer intervalo ----------
+// Assim, indicadores, metas e configurações no app não precisam de script novo.
+
+function faixa_(a1) {
+  var ss = SpreadsheetApp.getActive();
+  var r = ss.getRange(a1);
+  if (!r) throw new Error('Intervalo não encontrado: ' + a1);
+  return r;
+}
+
+function celulaParaApp_(c) {
+  if (c instanceof Date) return Utilities.formatDate(c, 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss");
+  return c;
+}
+
+// Lê várias faixas numa chamada só. Com formato, traz também cores, negrito e mesclagens
+// (para o app desenhar um pedaço do painel do jeito que está na planilha).
+function ler(faixas, formato) {
+  if (!Array.isArray(faixas) || !faixas.length) throw new Error('Faltam as faixas.');
+  if (faixas.length > 40) throw new Error('No máximo 40 faixas por chamada.');
+  return {
+    faixas: faixas.map(function (a1) {
+      var r = faixa_(a1);
+      var o = {
+        faixa: a1,
+        linha: r.getRow(), coluna: r.getColumn(),
+        valores: r.getValues().map(function (l) { return l.map(celulaParaApp_); }),
+        textos: r.getDisplayValues()
+      };
+      if (formato) {
+        o.fundos = r.getBackgrounds();
+        o.cores = r.getFontColors();
+        o.negrito = r.getFontWeights();
+        o.tamanhos = r.getFontSizes();
+        o.alinhamentos = r.getHorizontalAlignments();
+        o.larguras = [];
+        o.alturas = [];
+        var sh = r.getSheet();
+        for (var c = 0; c < r.getNumColumns(); c++) o.larguras.push(sh.getColumnWidth(r.getColumn() + c));
+        for (var l = 0; l < r.getNumRows(); l++) o.alturas.push(sh.getRowHeight(r.getRow() + l));
+        o.mescladas = r.getMergedRanges().map(function (m) {
+          return { linha: m.getRow(), coluna: m.getColumn(), linhas: m.getNumRows(), colunas: m.getNumColumns() };
+        });
+      }
+      return o;
+    })
+  };
+}
+
+// Nomes e tamanhos das abas.
+function abas() {
+  return {
+    abas: SpreadsheetApp.getActive().getSheets().map(function (sh) {
+      return { nome: sh.getName(), id: sh.getSheetId(), linhas: sh.getMaxRows(), colunas: sh.getMaxColumns(),
+               oculta: sh.isSheetHidden() };
+    })
+  };
+}
+
+// Converte o que veio do app: texto "2027-01-05" vira data; "=..." é recusado (o app não grava fórmulas).
+function valorDoApp_(v) {
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return data_(v);
+  if (typeof v === 'string' && v.charAt(0) === '=') throw new Error('O app não grava fórmulas.');
+  if (v === null || v === undefined) return '';
+  return v;
+}
+
+// Grava valores em uma ou mais faixas: {gravacoes: [{faixa, valores}]}.
+// Trava de segurança: confere TUDO antes de gravar e recusa se alguma célula de destino tiver fórmula,
+// para o app nunca apagar uma conta da planilha.
+function gravarFaixas(l) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var cache = CacheService.getScriptCache();
+    if (l.id && cache.get('id_' + l.id)) return JSON.parse(cache.get('id_' + l.id));
+    var lista = l.gravacoes || [{ faixa: l.faixa, valores: l.valores }];
+    var prontos = lista.map(function (g) {
+      var r = faixa_(g.faixa);
+      var v = g.valores;
+      if (!Array.isArray(v) || v.length !== r.getNumRows() || v.some(function (x) { return !Array.isArray(x) || x.length !== r.getNumColumns(); })) {
+        throw new Error('Tamanho dos valores não bate com ' + g.faixa + '.');
+      }
+      var f = r.getFormulas();
+      for (var i = 0; i < f.length; i++) for (var j = 0; j < f[i].length; j++) {
+        if (f[i][j]) throw new Error('A célula ' + r.getCell(i + 1, j + 1).getA1Notation() + ' de ' + g.faixa + ' tem fórmula; não gravei nada.');
+      }
+      return { r: r, v: v.map(function (x) { return x.map(valorDoApp_); }) };
+    });
+    prontos.forEach(function (p) { p.r.setValues(p.v); });
+    SpreadsheetApp.flush();
+    var res = { ok: true, gravadas: prontos.length };
+    if (l.id) cache.put('id_' + l.id, JSON.stringify(res), 21600);
+    return res;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // Teste rápido pelo editor: confere se acha os 36 blocos e lê as listas.
