@@ -190,6 +190,7 @@ function trocarTipo(t) {
   });
   document.querySelectorAll('.so-' + t).forEach(function (el) { el.classList.remove('oculto'); });
   $('rotNome').textContent = t === 'investimento' ? 'Descrição' : 'Nome';
+  if (montado) { surgir('atalhos'); surgir('cartaoForm'); }
   $('btnSalvar').textContent = editando ? 'Salvar alterações' : 'Salvar ' + t;
   pintarAtalhos(); avisoBloco(); validar();
 }
@@ -303,12 +304,12 @@ $('subcategoria').onchange = function () { subChip(); validar(); };
 ['nome', 'valor', 'parcela', 'de'].forEach(function (id) { $(id).oninput = validar; });
 $('btnSalvar').onclick = function () { salvar(false); };
 $('btnTopo').onclick = abrirMenu;
-$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); pintarTetos(); };
+$('mesTetos').onchange = function () { mesTetos = Number($('mesTetos').value); pintarTetos(); surgir('listaTetos'); };
 $('btnSalvarTetos').onclick = salvarTetos;
 $('btnNovaCaixinha').onclick = function () { var i = vagaLivre(); if (i >= 0) editarCaixinha(i); };
 $('btnApagar').onclick = pedirApagar;
-$('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); } };
-$('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); };
+$('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); surgir('itens'); } };
+$('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); surgir('itens'); };
 window.addEventListener('popstate', voltar);
 window.addEventListener('online', function () { enviarFila(); buscarListas(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFila(); });
@@ -404,7 +405,10 @@ function apagarModelo(i) { MODELOS.splice(i, 1); gravar('modelos', MODELOS); pin
 
 // ---------- lista do mês, editar e apagar ----------
 var TITULOS = { form:'Novo lançamento', lista:'Lançamentos do mês', tetos:'Metas e tetos', caixinhas:'Caixinhas' };
+var ORDEM_VISTA = { form:0, lista:1, tetos:1, caixinhas:1, editar:2 };
+function surgir(id) { var el = $(id); if (!el) return; el.classList.remove('surge'); void el.offsetWidth; el.classList.add('surge'); }
 function mostrarVista(v) {
+  var dir = ORDEM_VISTA[v] >= ORDEM_VISTA[vista] ? 'entra' : 'volta';
   vista = v;
   var noForm = v === 'form' || v === 'editar';
   $('app').classList.toggle('oculto', !noForm);
@@ -416,6 +420,10 @@ function mostrarVista(v) {
   $('titulo').textContent = v === 'editar' ? 'Editar ' + editando.tipo : TITULOS[v];
   $('acoesEdicao').classList.toggle('oculto', v !== 'editar');
   $('seletor').classList.toggle('oculto', v === 'editar');
+  var tela = { form:'app', editar:'app', lista:'lista', tetos:'tetos', caixinhas:'telaCaixinhas' }[v];
+  ['app', 'lista', 'tetos', 'telaCaixinhas'].forEach(function (id) { $(id).classList.remove('entra', 'volta'); });
+  void $(tela).offsetWidth; // reinicia a animação
+  $(tela).classList.add(dir);
   window.scrollTo(0, 0);
 }
 

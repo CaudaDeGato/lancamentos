@@ -101,8 +101,21 @@
   .salvar button, .btn { width:100%; max-width:520px; display:block; margin:0 auto; border:0; border-radius:12px; background:var(--verde); color:#fff; font:600 17px Montserrat; padding:15px; }
   .salvar button:disabled { opacity:.5; }
   .btn.claro { background:#E3E7E4; color:var(--texto); margin-top:8px; }
-  .veu { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:flex-end; z-index:5; }
-  .veu.aberto { display:flex; }
+  .veu { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; z-index:5;
+         visibility:hidden; opacity:0; pointer-events:none; transition:opacity .22s ease, visibility 0s linear .28s; }
+  .veu.aberto { visibility:visible; opacity:1; pointer-events:auto; transition:opacity .22s ease; }
+  .veu .folha { transform:translateY(100%); transition:transform .28s cubic-bezier(.2,.8,.2,1); }
+  .veu.aberto .folha { transform:none; }
+  .entra { animation:entra .24s cubic-bezier(.2,.8,.2,1); }
+  .volta { animation:volta .24s cubic-bezier(.2,.8,.2,1); }
+  .surge { animation:surge .22s ease; }
+  @keyframes surge { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @keyframes entra { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
+  @keyframes volta { from { opacity:0; transform:translateX(-28px); } to { opacity:1; transform:none; } }
+  header button { transition:transform .12s, background .12s; }
+  header button:active, .btn:active, .item:active, .atalho:active { transform:scale(.97); }
+  .btn, .item, .atalho { transition:transform .12s; }
+  @media (prefers-reduced-motion: reduce) { .veu, .veu .folha, .entra, .volta, .surge { transition:none; animation:none; } }
   .folha { background:#fff; width:100%; border-radius:20px 20px 0 0; padding:20px 18px 22px; max-width:520px; margin:0 auto; }
   .folha h2 { font:700 20px Montserrat; color:var(--verde); margin:0 0 4px; }
   .folha .sub { color:var(--suave); font-size:14px; margin-bottom:16px; }
@@ -135,7 +148,7 @@
     </div>
     <div id="aviso"></div>
     <div id="atalhos"></div>
-    <div class="cartao">
+    <div class="cartao" id="cartaoForm">
       <div class="campo"><label class="rot" id="rotNome">Nome</label><input type="text" id="nome" autocomplete="off"></div>
       <div class="campo"><label class="rot">Valor</label><input id="valor" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></div>
       <div class="campo dupla">
