@@ -8,6 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
+var VERSAO_APP = '2-12'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 3; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Despesa salva', entrada:'Entrada salva', investimento:'Investimento salvo' };
 
@@ -313,6 +314,7 @@ function limpar() {
   pintar($('formas'), CORES_FORMA, 'forma'); pintar($('catEntrada'), CORES_ENTRADA, 'categoria');
   pintar($('movimentos'), CORES_MOV, 'movimento'); pintar($('caixinhas'), {}, 'caixinha');
   pintarAtalhos(); validar(); window.scrollTo(0, 0);
+  if (window._recarregarDepois) location.reload(); // versão nova esperando o formulário esvaziar
 }
 
 function subChip() {
@@ -467,7 +469,8 @@ function abrirMenu() {
     '<button class="btn claro" onclick="irPara(\'lista\')">📋 Lançamentos do mês</button>' +
     '<button class="btn claro" onclick="irPara(\'tetos\')">🎯 Metas e tetos</button>' +
     '<button class="btn claro" onclick="irPara(\'caixinhas\')">🐷 Caixinhas</button></div>' +
-    '<button class="btn" onclick="fechar()">Fechar</button>');
+    '<button class="btn" onclick="fechar()">Fechar</button>' +
+    '<div class="sub" style="text-align:center;margin:12px 0 0">Versão do app ' + VERSAO_APP + '</div>');
 }
 function irPara(v) {
   fechar(); history.pushState({ v: v }, '');
@@ -933,4 +936,23 @@ $('veu').onclick = function (e) {
 new MutationObserver(function () { enfeitarSelects(); }).observe(document.body, { childList: true, subtree: true });
 enfeitarSelects();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// ---------- atualização automática ----------
+// Se a página e o app.js vierem de versões diferentes, apaga as cópias e recarrega (uma vez só).
+if (window.VERSAO_PAGINA !== VERSAO_APP && !sessionStorage.getItem('recarregou')) {
+  sessionStorage.setItem('recarregou', '1');
+  (window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve())
+    .then(function () { location.reload(); });
+}
+if ('serviceWorker' in navigator) {
+  var tinhaControle = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+    // procura versão nova ao abrir e sempre que o app volta para a tela
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update(); });
+  });
+  // versão nova instalada: recarrega na hora, se não houver nada sendo digitado
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!tinhaControle) { tinhaControle = true; return; }
+    var ocupado = $('veu').classList.contains('aberto') || $('valor').value || $('nome').value;
+    if (!ocupado) location.reload(); else window._recarregarDepois = true;
+  });
+}
