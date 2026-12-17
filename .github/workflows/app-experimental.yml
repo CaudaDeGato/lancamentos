@@ -1,0 +1,54 @@
+# Gera o APK da versão alternativa e experimental (pasta experimental-android).
+# Não mexe no app de lançamentos (PWA) nem na planilha.
+name: App experimental (APK)
+
+on:
+  push:
+    paths:
+      - 'experimental-android/**'
+      - '.github/workflows/app-experimental.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experimental-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Chave de assinatura (mesma em todas as versões, para atualizar por cima)
+        env:
+          KS: ${{ secrets.EXP_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > app/chave.jks; else echo "Sem chave: usando assinatura de teste"; fi
+      - name: Compilar
+        env:
+          KS_SENHA: ${{ secrets.EXP_KEYSTORE_SENHA }}
+          VERSAO_CODIGO: ${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+      - name: Renomear
+        run: cp app/build/outputs/apk/release/app-release.apk financas-experimental.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: financas-experimental
+          path: experimental-android/financas-experimental.apk
+      - name: Publicar para baixar no celular
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "experimental-${{ github.run_number }}" financas-experimental.apk \
+            --target "${{ github.sha }}" \
+            --title "Finanças experimental 0.1.${{ github.run_number }}" \
+            --notes "Versão alternativa e experimental (app Android com banco SQLite). Ramo: ${{ github.ref_name }}." \
+            --latest
