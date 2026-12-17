@@ -8,7 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-15'; // igual à do sw.js e à do index.html
+var VERSAO_APP = '2-16'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 4; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Gasto salvo', entrada:'Ganho salvo', investimento:'Investimento salvo' };
 var NOME_TIPO = { despesa:'gasto', entrada:'ganho', investimento:'investimento' }; // nomes que aparecem na tela
@@ -45,18 +45,23 @@ var CFG = { aba: "'Metas do Ano'", tetoIni: 147, tetoFim: 156, cxIni: 208, cxFim
 // ---------- conversa com a planilha ----------
 function buscarListas() {
   if (!CONF || !navigator.onLine) return;
-  sinc('Atualizando listas…');
+  if (EM_CURSO.listas) return;
+  EM_CURSO.listas = true;
+  var fim = carga('Listas da planilha'), primeira = !C;
   fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave))
     .then(function (r) { return r.json(); })
     .then(function (c) {
-      if (c.erro) return sinc('Planilha: ' + c.erro);
+      delete EM_CURSO.listas;
+      if (c.erro) return fim(false, c.erro);
       C = c; gravar('listas', C); gravar('listasEm', Date.now());
-      if ((c.versaoScript || 0) < SCRIPT_MINIMO) sinc('Script desatualizado: cole o Codigo.gs novo e faça Nova versão');
-      montar(true); if ((c.versaoScript || 0) >= SCRIPT_MINIMO) sinc('Listas atualizadas');
+      AVISO = (c.versaoScript || 0) < SCRIPT_MINIMO ? 'Script desatualizado: cole o Codigo.gs novo e faça Nova versão' : '';
+      montar(true); fim(true);
       enviarFila();
+      if (primeira) carregarTudo();
     })
     .catch(function () {
-      sinc('Sem conexão com a planilha');
+      delete EM_CURSO.listas;
+      fim(false, 'sem conexão');
       if (!C) {
         var dev = /\/dev(\?|$)/.test(CONF.url);
         $('carregando').innerHTML = 'Não consegui falar com a planilha.<br><br>' +
@@ -111,7 +116,66 @@ function trocarUrl() {
   CONF.url = u; gravar('conf', CONF); $('carregando').textContent = 'Tentando de novo…'; buscarListas();
 }
 
-function sinc(t) { $('sinc').textContent = t; }
+// ---------- status das leituras, no topo ----------
+// Uma leitura só: mostra o nome dela. Várias juntas: "Carregando 2 de 9 ▾" e a seta abre a lista.
+var CARGAS = [], MSG = '', AVISO = '', EM_CURSO = {}, verRodada = false;
+function lendo() { return CARGAS.filter(function (c) { return c.estado === 'lendo'; }); }
+function sinc(t) { MSG = t; verRodada = false; if (!lendo().length) pintarStatus(); }
+function carga(nome) {
+  if (!lendo().length) CARGAS = []; // começa uma rodada nova
+  var c = { nome: nome, estado: 'lendo', msg: '' };
+  CARGAS.push(c); verRodada = true; pintarStatus();
+  return function (ok, msg) {
+    if (c.estado !== 'lendo') return;
+    c.estado = ok ? 'ok' : 'erro'; c.msg = msg || '';
+    if (!lendo().length) {
+      var erros = CARGAS.filter(function (x) { return x.estado === 'erro'; });
+      if (CARGAS.length === 1) MSG = erros.length ? c.nome + ': ' + c.msg : '✓ ' + c.nome + ' em dia';
+      else MSG = erros.length ? '⚠ ' + erros.length + ' de ' + CARGAS.length + ' não carregaram' : '✓ Tudo carregado';
+      if (!erros.length) setTimeout(function () { if (!lendo().length && verRodada) { verRodada = false; fecharCargas(); pintarStatus(); } }, 6000);
+    }
+    pintarStatus();
+  };
+}
+function erroTexto(e) { return e && e.message && e.message !== 'Failed to fetch' ? e.message : 'sem conexão'; }
+function pintarStatus() {
+  var el = $('sinc'), l = lendo(), varias = CARGAS.length > 1 && verRodada, t;
+  if (l.length) t = varias ? 'Carregando ' + (CARGAS.length - l.length) + ' de ' + CARGAS.length + '…' : 'Lendo ' + l[0].nome.toLowerCase() + '…';
+  else t = AVISO || MSG || '\u00a0';
+  el.innerHTML = esc(t) + (varias ? ' <span class="seta">▾</span>' : '');
+  el.classList.toggle('clicavel', varias);
+  if (!varias) fecharCargas(); else if (!$('painelCargas').classList.contains('oculto')) pintarCargas();
+}
+function pintarCargas() {
+  $('painelCargas').innerHTML = CARGAS.map(function (c) {
+    var ic = c.estado === 'lendo' ? '<span class="gira"></span>' : c.estado === 'ok' ? '<span class="ok">✓</span>' : '<span class="er">!</span>';
+    return '<div class="lc">' + ic + '<div><div>' + esc(c.nome) + '</div>' + (c.msg ? '<small>' + esc(c.msg) + '</small>' : '') + '</div></div>';
+  }).join('');
+}
+function fecharCargas() { $('painelCargas').classList.add('oculto'); }
+$('sinc').onclick = function (e) {
+  if (!this.classList.contains('clicavel')) return;
+  e.stopPropagation(); pintarCargas(); $('painelCargas').classList.toggle('oculto');
+};
+document.addEventListener('click', function (e) { if (!$('painelCargas').contains(e.target)) fecharCargas(); });
+
+// Lê tudo de uma vez ao abrir o app, para os menus já abrirem prontos.
+function carregarTudo() {
+  if (!CONF || !navigator.onLine || !C) return;
+  var m = Number($('mes').value), nada = function () {};
+  ['despesa', 'entrada', 'investimento'].forEach(function (t) { buscarLista(t, m).catch(nada); });
+  lerTetos(); lerCaixinhas();
+  if (typeof buscarInd === 'function') { buscarInd('mes', m).catch(nada); buscarInd('cat', m).catch(nada); buscarInd('ano', m).catch(nada); }
+}
+// Mesma leitura pedida duas vezes (ex.: abriu o menu enquanto carregava) = um pedido só.
+function umaVez(k, f) {
+  if (EM_CURSO[k]) return EM_CURSO[k];
+  var p = f();
+  EM_CURSO[k] = p;
+  var limpa = function () { if (EM_CURSO[k] === p) delete EM_CURSO[k]; };
+  p.then(limpa, limpa);
+  return p;
+}
 
 function pintarFila() {
   var el = $('fila'), erros = FILA.filter(function (f) { return f.erro; }), pend = FILA.length - erros.length;
@@ -342,7 +406,7 @@ $('btnApagar').onclick = pedirApagar;
 $('seletorLista').onclick = function (e) { if (e.target.dataset.t) { tipoLista = e.target.dataset.t; mostrarLista(); surgir('itens'); } };
 $('mesLista').onchange = function () { mesLista = Number($('mesLista').value); mostrarLista(); surgir('itens'); };
 window.addEventListener('popstate', voltar);
-window.addEventListener('online', function () { enviarFila(); buscarListas(); });
+window.addEventListener('online', function () { enviarFila(); buscarListas(); carregarTudo(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFila(); });
 
 // ---------- início: mostra na hora com a cópia guardada ----------
@@ -358,6 +422,8 @@ if (!CONF) {
   pintarFila();
   // atualiza as listas em segundo plano no máximo a cada 10 minutos
   if (Date.now() - ler('listasEm', 0) > 600000) buscarListas(); else enviarFila();
+  // o resto (listas do mês, metas, caixinhas, indicadores) começa a carregar já
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', carregarTudo); else carregarTudo();
 }
 
 // ---------- atalhos: últimos lançamentos e modelos ----------
@@ -490,18 +556,24 @@ function mostrarLista() {
   var k = tipoLista + mesLista;
   pintarLista(CACHE_LISTA[k], !CACHE_LISTA[k]);
   if (!CONF || !navigator.onLine) { if (!CACHE_LISTA[k]) $('itens').innerHTML = '<div class="vazio">Sem internet. A lista precisa da planilha.</div>'; return; }
-  sinc('Lendo a lista da planilha…');
   var pedido = k;
-  fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=lista&tipo=' + tipoLista + '&mes=' + mesLista)
-    .then(function (r) { return r.json(); })
-    .then(function (r) {
-      if (r.erro) return sinc('Planilha: ' + r.erro);
-      CACHE_LISTA[pedido] = r.linhas; gravar('listaMes', CACHE_LISTA);
-      if (C) { C.uso[tipoLista][mesLista] = r.linhas.length; gravar('listas', C); }
-      if (pedido === tipoLista + mesLista && vista === 'lista') pintarLista(r.linhas, false);
-      sinc('Lista atualizada');
-    })
-    .catch(function () { sinc('Sem conexão com a planilha'); });
+  buscarLista(tipoLista, mesLista).then(function (linhas) {
+    if (pedido === tipoLista + mesLista && vista === 'lista') pintarLista(linhas, false);
+  }).catch(function () {});
+}
+function buscarLista(t, m) {
+  return umaVez('lista' + t + m, function () {
+    var fim = carga('Lançamentos: ' + NOME_TIPO[t] + 's de ' + (C ? C.meses[m] : MES_CAP[m]).toLowerCase());
+    return fetch(CONF.url + '?chave=' + encodeURIComponent(CONF.chave) + '&acao=lista&tipo=' + t + '&mes=' + m)
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.erro) throw new Error(r.erro);
+        CACHE_LISTA[t + m] = r.linhas; gravar('listaMes', CACHE_LISTA);
+        if (C) { C.uso[t][m] = r.linhas.length; gravar('listas', C); }
+        fim(true); return r.linhas;
+      })
+      .catch(function (e) { fim(false, erroTexto(e)); throw e; });
+  });
 }
 
 function ddmm(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''; }
@@ -648,15 +720,17 @@ function faixasMetas() {
 
 function lerTetos() {
   if (!CONF || !navigator.onLine) return;
-  sinc('Lendo as metas…');
-  lerFaixas(faixasMetas()).then(function (f) {
+  umaVez('tetos', function () {
+  var fim = carga('Metas e tetos');
+  return lerFaixas(faixasMetas()).then(function (f) {
     METAS = { g: { cat: f[0].valores.slice(0, 10) }, soma: f[0].textos[10], rem: f[1].valores, remTxt: f[1].textos };
     GRUPOS.slice(1).forEach(function (g, i) { METAS.g[g.id] = f[2 + i].valores; });
     gravar('cfgMetas', METAS);
     RASC = null;
     if (vista === 'tetos') pintarTetos();
-    sinc('Metas atualizadas');
-  }).catch(function (e) { sinc('Metas: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message)); });
+    fim(true);
+  }).catch(function (e) { fim(false, erroTexto(e)); });
+  });
 }
 
 function ehPct(tipo) { return String(tipo).indexOf('%') >= 0; }
@@ -797,12 +871,14 @@ function faixaCx() { return CFG.aba + '!D' + CFG.cxIni + ':M' + CFG.cxFim; }
 
 function lerCaixinhas() {
   if (!CONF || !navigator.onLine) return;
-  sinc('Lendo as caixinhas…');
-  lerFaixas([faixaCx()]).then(function (f) {
-    CX = f[0].valores; gravar('cfgCx', CX);
-    if (vista === 'caixinhas') pintarCaixinhas();
-    sinc('Caixinhas atualizadas');
-  }).catch(function (e) { sinc('Caixinhas: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message)); });
+  umaVez('caixinhas', function () {
+    var fim = carga('Caixinhas');
+    return lerFaixas([faixaCx()]).then(function (f) {
+      CX = f[0].valores; gravar('cfgCx', CX);
+      if (vista === 'caixinhas') pintarCaixinhas();
+      fim(true);
+    }).catch(function (e) { fim(false, erroTexto(e)); });
+  });
 }
 
 function prazoTexto(v) { return v ? MES_CURTO[Number(String(v).slice(5, 7)) - 1] + '/' + String(v).slice(0, 4) : ''; }
