@@ -8,7 +8,7 @@ var CORES_ENTRADA = { 'Salário':'#00897B', 'Benefícios':'#B58500', 'Renda extr
   'Reembolso':'#3F51B5', 'Presentes recebidos':'#A0522D', 'Outros':'#78909C' };
 var CORES_MOV = { 'Depósito':'#156B54', 'Resgate':'#9CC5B5' };
 var CLAROS = ['#B9E3D2', '#9CC5B5', '#6CC2A1', '#F5B400'];
-var VERSAO_APP = '2-21'; // igual à do sw.js e à do index.html
+var VERSAO_APP = '2-22'; // igual à do sw.js e à do index.html
 var SCRIPT_MINIMO = 4; // versão do Codigo.gs que este app espera
 var TITULO = { despesa:'Gasto salvo', entrada:'Ganho salvo', investimento:'Investimento salvo' };
 // Cores da planilha (manual): cada mês tem a sua (a da guia da aba) e cada tipo de lançamento também.
