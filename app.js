@@ -420,6 +420,7 @@ function mostrarVista(v) {
 }
 
 function voltar() {
+  if ($('veuSel').classList.contains('aberto')) $('veuSel').classList.remove('aberto');
   if ($('veu').classList.contains('aberto')) fechar();
   if (vista === 'editar') { sairEdicao(); mostrarVista('lista'); mostrarLista(); }
   else if (vista !== 'form') { mostrarVista('form'); }
@@ -828,5 +829,67 @@ function salvarCaixinha(i) {
     lerCaixinhas(); buscarListas();
   }).catch(falhou);
 }
+
+// ---------- listas de escolha dentro do app (no lugar do menu nativo do celular) ----------
+// Cada <select> fica escondido e ganha um botão; tocar abre a lista numa folha do próprio app.
+(function () {
+  var orig = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(HTMLSelectElement.prototype, 'value', {
+    get: function () { return orig.get.call(this); },
+    set: function (v) { orig.set.call(this, v); rotularSel(this); }
+  });
+})();
+
+function rotularSel(sel) {
+  var b = sel._btn; if (!b) return;
+  var o = sel.options[sel.selectedIndex], t = o ? o.textContent : '';
+  if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+}
+
+function enfeitarSelects() {
+  Array.prototype.forEach.call(document.querySelectorAll('select'), function (sel) {
+    if (!sel._btn) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'selbtn';
+      b.appendChild(document.createElement('span'));
+      b.onclick = function () { abrirEscolha(sel); };
+      sel._btn = b; sel.style.display = 'none'; sel.parentNode.insertBefore(b, sel.nextSibling);
+    }
+    rotularSel(sel);
+  });
+}
+
+function abrirEscolha(sel) {
+  var rot = sel.closest('div') && sel.closest('div').querySelector('label.rot');
+  var titulo = rot ? rot.textContent : 'Escolha';
+  var f = $('folhaSel'), h = '<h2>' + esc(titulo) + '</h2><div class="opcoes">';
+  var itens = [];
+  Array.prototype.forEach.call(sel.children, function (c) {
+    if (c.tagName === 'OPTGROUP') {
+      h += '<div class="grp">' + esc(c.label) + '</div>';
+      Array.prototype.forEach.call(c.children, function (o) { h += botaoOpcao(o, itens); });
+    } else h += botaoOpcao(c, itens);
+  });
+  f.innerHTML = h + '</div>';
+  Array.prototype.forEach.call(f.querySelectorAll('.opcoes button'), function (b, i) {
+    b.onclick = function () {
+      sel.value = itens[i].value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      $('veuSel').classList.remove('aberto');
+    };
+  });
+  $('veuSel').classList.add('aberto');
+  var marcado = f.querySelector('.opcoes button.sel');
+  f.scrollTop = marcado ? Math.max(0, marcado.offsetTop - f.clientHeight / 2) : 0;
+}
+function botaoOpcao(o, itens) {
+  if (o.value === '' && /…$/.test(o.textContent)) return ''; // "Escolha…" não vira opção
+  itens.push(o);
+  return '<button class="' + (o.selected && o.value !== '' ? 'sel' : '') + '">' + esc(o.textContent) + '</button>';
+}
+$('veuSel').onclick = function (e) { if (e.target === $('veuSel')) $('veuSel').classList.remove('aberto'); };
+$('veu').onclick = function (e) { if (e.target === $('veu') && !folhaAtual) fechar(); };
+
+new MutationObserver(function () { enfeitarSelects(); }).observe(document.body, { childList: true, subtree: true });
+enfeitarSelects();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

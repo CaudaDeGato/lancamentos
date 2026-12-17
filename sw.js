@@ -1,5 +1,5 @@
 // Guarda o app no celular: abre na hora, até sem internet.
-var VERSAO = 'v2-7';
+var VERSAO = 'v2-8';
 var ARQUIVOS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   self.skipWaiting();
