@@ -135,6 +135,71 @@
   .fila .acoes { display:flex; gap:8px; margin-top:8px; }
   .fila .acoes button { flex:1; border:0; border-radius:8px; padding:8px; font:500 14px Roboto; background:#E3E7E4; }
   header small { display:block; font:400 12px Roboto; opacity:.8; margin-top:2px; }
+  /* indicadores */
+  .ind { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:12px; }
+  .ind h3 { font:700 15px Montserrat; color:var(--verde); margin:0 0 10px; }
+  .indsub { font-size:12px; color:var(--suave); margin:-6px 0 10px; }
+  .kg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .k { background:#F4F7F5; border-radius:10px; padding:8px 10px; min-width:0; }
+  .k.largo { grid-column:span 1; }
+  .kl { font-size:12px; color:var(--suave); }
+  .kv { font:700 17px Roboto, system-ui, sans-serif; margin-top:1px; overflow-wrap:anywhere; }
+  .ks { font-size:12px; color:var(--suave); margin-top:1px; }
+  .indnota { font-size:13px; color:var(--suave); margin:4px 0 8px; }
+  .olho { background:#EEF5F2; border-radius:10px; padding:10px 12px; font-size:13px; color:var(--texto); margin-top:8px; }
+  .olho b { display:block; font:700 12px Montserrat; color:var(--verde); margin-bottom:3px; }
+  .gmeta { font:700 12px Montserrat; letter-spacing:.4px; text-transform:uppercase; color:var(--suave); margin:14px 0 6px; }
+  .faixa { margin-bottom:8px; }
+  .faixa.vaga .flin span { color:var(--suave); }
+  .flin, .ml { display:flex; justify-content:space-between; gap:8px; font-size:14px; margin-bottom:4px; }
+  .flin span, .ml span { min-width:0; }
+  .flin b, .ml b { font-weight:500; white-space:nowrap; }
+  .flin i, .ml i, .lgl i, .legc i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
+  .ml small { font-size:12px; }
+  .bh { margin-bottom:8px; }
+  .rosca { display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:6px; }
+  .rosca svg { flex:none; }
+  .leg { width:100%; }
+  .lgl { display:flex; align-items:center; gap:4px; font-size:13px; padding:3px 0; }
+  .lgl span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .lgl b { font-weight:500; white-space:nowrap; }
+  .lgl small { color:var(--suave); width:44px; text-align:right; flex:none; }
+  .vaziog { color:var(--suave); font-size:13px; text-align:center; padding:14px 0; background:#F4F7F5; border-radius:10px; margin-bottom:8px; }
+  .graf { width:100%; height:auto; display:block; }
+  .graf text { font:10px Roboto, system-ui, sans-serif; fill:var(--suave); }
+  .legc { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--suave); margin:4px 0 8px; }
+  .lg2 span { font-weight:500; }
+  .stk { display:flex; height:16px; border-radius:8px; overflow:hidden; gap:2px; }
+  .tri { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .tri div { background:#F4F7F5; border-radius:10px; padding:6px 8px; }
+  .tri small { display:block; font-size:11px; color:var(--suave); }
+  .tri b { font:700 14px Roboto, system-ui, sans-serif; }
+  .lst .li { display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--linha); }
+  .lst .li:last-child { border-bottom:0; }
+  .li .esq { flex:1; min-width:0; } .li .nm { font-size:15px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .li .det { font-size:12px; color:var(--suave); } .li .vl { font-weight:500; white-space:nowrap; }
+  details.dobra { margin:6px 0; border-top:1px solid var(--linha); }
+  details.dobra summary { padding:10px 0 4px; font-size:14px; color:var(--verde); font-weight:500; cursor:pointer; }
+  details.dobra summary span { background:#EEF5F2; border-radius:10px; padding:1px 8px; font-size:12px; margin-left:4px; }
+  .rolar { overflow-x:auto; margin:8px -14px 0; padding:0 14px; }
+  .tabano { border-collapse:collapse; font-size:12px; white-space:nowrap; }
+  .tabano th, .tabano td { padding:5px 7px; text-align:right; border-bottom:1px solid var(--linha); }
+  .tabano th:first-child { text-align:left; position:sticky; left:0; background:#fff; font-weight:500; }
+  .tabano tr:first-child th { color:var(--suave); font-weight:500; }
+  .calor .cab, .calor .lin, .placar .plin { display:grid; grid-template-columns:96px repeat(12, 1fr); gap:2px; align-items:center; }
+  .calor .lin { width:100%; border:0; background:none; padding:0; margin-bottom:2px; font:inherit; color:inherit; text-align:left; }
+  .calor span, .placar .plin > span { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:4px; }
+  .calor .cab b, .placar .cab b { font:500 11px Roboto; color:var(--suave); text-align:center; }
+  .calor i { height:20px; border-radius:3px; display:block; }
+  .placar .plin { grid-template-columns:110px 1fr; margin-bottom:6px; }
+  .placar .plin > div { display:grid; grid-template-columns:repeat(12, 1fr); gap:3px; }
+  .placar .plin i { height:16px; border-radius:50%; display:block; width:16px; margin:auto; }
+  .placar small { display:block; color:var(--suave); font-size:11px; }
+  .cxano { padding:6px 0 8px; border-bottom:1px solid var(--linha); }
+  .cxano:last-child { border-bottom:0; }
+  .spark { width:100%; height:30px; display:block; margin-top:4px; }
+  .catsInd { margin:0 -16px 12px; }
+  .catsInd .chip { flex:none; }
 </style>
 </head>
 <body>
@@ -201,13 +266,24 @@
     <div class="itens" id="listaCaixinhas"></div>
     <button class="btn" id="btnNovaCaixinha" style="margin-top:12px">+ Nova caixinha</button>
   </div>
+  <div id="telaInd" class="oculto">
+    <div class="seletor" id="seletorInd">
+      <button data-t="mes" class="ativo">Mês</button>
+      <button data-t="cat">Categorias</button>
+      <button data-t="ano">Ano</button>
+    </div>
+    <div class="linhaFiltro"><select id="mesInd"></select></div>
+    <div class="trilho catsInd oculto" id="catsInd"></div>
+    <div id="conteudoInd"></div>
+  </div>
 </main>
 <div class="salvar"><button id="btnSalvar" disabled>Salvar despesa</button></div>
 
 <div class="veu" id="veu"><div class="folha" id="folha"></div></div>
 <div class="veu" id="veuSel"><div class="folha" id="folhaSel"></div></div>
 
-<script>var VERSAO_PAGINA = '2-12';</script>
-<script src="app.js?v=2-12"></script>
+<script>var VERSAO_PAGINA = '2-13';</script>
+<script src="app.js?v=2-13"></script>
+<script src="indicadores.js?v=2-13"></script>
 </body>
 </html>
