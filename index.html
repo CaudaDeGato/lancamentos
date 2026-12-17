@@ -77,7 +77,7 @@
   .modelos .lin button { border:0; background:#FDE3E1; color:#8A1F17; border-radius:8px; padding:6px 10px; font:500 13px Roboto; }
   main { padding:14px 16px 120px; max-width:520px; margin:0 auto; }
   .seletor { display:flex; background:#E3E7E4; border-radius:12px; padding:4px; margin-bottom:14px; }
-  .seletor button { flex:1; border:0; background:none; padding:10px 0; border-radius:9px; font:500 15px Roboto; color:var(--suave); }
+  .seletor button { flex:1 1 auto; white-space:nowrap; border:0; background:none; padding:10px 0; border-radius:9px; font:500 15px Roboto; color:var(--suave); }
   .seletor button.ativo { background:var(--verde); color:#fff; }
   .cartao { background:#fff; border-radius:14px; padding:4px 16px 12px; }
   .campo { border-bottom:1px solid var(--linha); padding:10px 0 8px; }
@@ -200,11 +200,24 @@
   .spark { width:100%; height:30px; display:block; margin-top:4px; }
   .catsInd { margin:0 -16px 12px; }
   .catsInd .chip { flex:none; }
+  #sinc.clicavel { cursor:pointer; }
+  #sinc .seta { display:inline-block; background:rgba(255,255,255,.22); border-radius:6px; padding:0 6px; margin-left:4px; }
+  #painelCargas { position:fixed; top:64px; left:12px; right:12px; max-width:380px; background:#fff; color:var(--texto); border-radius:14px;
+    box-shadow:0 8px 28px rgba(0,0,0,.22); padding:6px 14px; z-index:6; max-height:60vh; overflow:auto; animation:surgeCx .18s ease-out; }
+  #painelCargas .lc { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--linha); font:400 14px Roboto; }
+  #painelCargas .lc:last-child { border-bottom:0; }
+  #painelCargas small { display:block; color:#D93B30; font-size:12px; }
+  #painelCargas .ok { color:var(--verde); font-weight:700; width:16px; text-align:center; }
+  #painelCargas .er { color:#fff; background:#D93B30; border-radius:50%; width:16px; height:16px; font:700 11px/16px Roboto; text-align:center; flex:none; }
+  #painelCargas .gira { width:14px; height:14px; margin:1px; border:2px solid #C9DDD5; border-top-color:var(--verde); border-radius:50%; animation:giraCx .8s linear infinite; flex:none; }
+  @keyframes giraCx { to { transform:rotate(360deg); } }
+  @keyframes surgeCx { from { opacity:0; transform:translateY(-6px); } }
 </style>
 </head>
 <body>
 <header><div class="tit"><span id="titulo">Novo lançamento</span><small id="sinc">&nbsp;</small></div>
   <button id="btnTopo" class="oculto">☰ Menu</button></header>
+<div id="painelCargas" class="oculto"></div>
 <main>
   <div id="carregando" class="carregando oculto"></div>
   <div id="fila"></div>
@@ -212,7 +225,7 @@
     <div class="seletor" id="seletor">
       <button data-t="despesa" class="ativo">Gasto</button>
       <button data-t="entrada">Ganho</button>
-      <button data-t="investimento">Invest.</button>
+      <button data-t="investimento">Investimento</button>
     </div>
     <div id="aviso"></div>
     <div id="atalhos"></div>
@@ -249,7 +262,7 @@
     <div class="seletor" id="seletorLista">
       <button data-t="despesa" class="ativo">Gastos</button>
       <button data-t="entrada">Ganhos</button>
-      <button data-t="investimento">Invest.</button>
+      <button data-t="investimento">Investimentos</button>
     </div>
     <div class="linhaFiltro"><select id="mesLista"></select></div>
     <div class="resumo" id="resumoLista"></div>
@@ -282,8 +295,8 @@
 <div class="veu" id="veu"><div class="folha" id="folha"></div></div>
 <div class="veu" id="veuSel"><div class="folha" id="folhaSel"></div></div>
 
-<script>var VERSAO_PAGINA = '2-14';</script>
-<script src="app.js?v=2-14"></script>
-<script src="indicadores.js?v=2-14"></script>
+<script>var VERSAO_PAGINA = '2-16';</script>
+<script src="app.js?v=2-16"></script>
+<script src="indicadores.js?v=2-16"></script>
 </body>
 </html>

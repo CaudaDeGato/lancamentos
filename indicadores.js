@@ -187,23 +187,30 @@ function carregarInd() {
   var k = chave(), c = CACHE_IND[k];
   if (c) desenharInd(k, c); else $('conteudoInd').innerHTML = '<div class="carregando">Lendo a planilha…</div>';
   if (!CONF || !navigator.onLine) { if (!c) $('conteudoInd').innerHTML = '<div class="vazio">Sem internet. Os indicadores vêm da planilha.</div>'; return; }
-  sinc('Lendo os indicadores…');
-  var m = nomeMes(mesInd), faixas;
+  buscarInd(abaInd, mesInd).then(function (d) {
+    if (vista === 'indicadores' && chave() === k) desenharInd(k, d);
+  }).catch(function () {
+    if (!CACHE_IND[k]) $('conteudoInd').innerHTML = '<div class="vazio">Não consegui ler a planilha.</div>';
+  });
+}
+var NOME_ABA_IND = { mes: 'Indicadores do mês', cat: 'Indicadores por categoria', ano: 'Indicadores do ano' };
+function buscarInd(aba, mes) {
+  var k = aba === 'ano' ? 'ano' : aba + mes;
+  return umaVez('ind' + k, function () {
+  var fim = carga(NOME_ABA_IND[aba] + (aba === 'ano' ? '' : ' (' + nomeMes(mes).toLowerCase() + ')'));
+  var m = nomeMes(mes), faixas, abaInd = aba;
   if (abaInd === 'mes') faixas = ["'Dashboard " + m + "'!D1:Z", "'Metas " + m + "'!Y8:AN"];
   else if (abaInd === 'cat') faixas = ["'Gastos " + m + "'!D1:W", "'Metas " + m + "'!Y8:AN"];
   else faixas = ["'Metas do Ano'!D1:R", "'Metas do Ano'!AS1:AV13"];
   var pedidos = [lerFaixas(faixas)];
   if (abaInd === 'ano') pedidos.push(lerFaixasFormato(["'Metas do Ano'!D50:R90"]));
-  Promise.all(pedidos).then(function (rs) {
+  return Promise.all(pedidos).then(function (rs) {
     var d = rs[0].map(enxugar);
     if (rs[1]) d.push({ linha: rs[1][0].linha, coluna: rs[1][0].coluna, textos: rs[1][0].textos, valores: [], fundos: rs[1][0].fundos });
     CACHE_IND[k] = d;
     try { gravar('indicadores', CACHE_IND); } catch (e) { CACHE_IND = {}; CACHE_IND[k] = d; }
-    if (vista === 'indicadores' && chave() === k) desenharInd(k, d);
-    sinc('Indicadores atualizados');
-  }).catch(function (e) {
-    sinc('Indicadores: ' + (e.message === 'Failed to fetch' ? 'sem conexão' : e.message));
-    if (!CACHE_IND[k]) $('conteudoInd').innerHTML = '<div class="vazio">Não consegui ler a planilha.</div>';
+    fim(true); return d;
+  }).catch(function (e) { fim(false, erroTexto(e)); throw e; });
   });
 }
 // guarda só o que o app usa (o cache fica pequeno)
