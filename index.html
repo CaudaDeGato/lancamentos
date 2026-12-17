@@ -6,6 +6,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Lançamentos</title>
+<script>// tema escolhido já no início, para não piscar branco antes do app carregar
+try { document.documentElement.setAttribute('data-modo', JSON.parse(localStorage.getItem('modo') || '"claro"')); } catch (e) {}</script>
+<style>html[data-modo=escuro] { background:#101413; } html[data-modo=amoled] { background:#000; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -316,8 +319,8 @@
 <div class="veu" id="veu"><div class="folha" id="folha"></div></div>
 <div class="veu" id="veuSel"><div class="folha" id="folhaSel"></div></div>
 
-<script>var VERSAO_PAGINA = '2-21';</script>
-<script src="app.js?v=2-21"></script>
-<script src="indicadores.js?v=2-21"></script>
+<script>var VERSAO_PAGINA = '2-22';</script>
+<script src="app.js?v=2-22"></script>
+<script src="indicadores.js?v=2-22"></script>
 </body>
 </html>
